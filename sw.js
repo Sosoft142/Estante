@@ -8,7 +8,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (ns) {
-      return Promise.all(ns.map(function (n) { return n === C ? null : caches.delete(n); }));
+      return Promise.all(ns.filter(function (n) { return n.indexOf('estante-') === 0; }).map(function (n) { return n === C ? null : caches.delete(n); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
