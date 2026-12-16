@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Minha estante · V0.19 -->
+<!-- Minha estante · V0.20 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -453,11 +453,14 @@ button.prog.prog-hit{display:flex; flex-direction:column; gap:5px; min-width:118
 </style>
 <style>
 .app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:4px 0 8px;padding:0}
-.app-shortcuts a{display:grid;place-items:center;width:44px;height:44px;border-radius:12px}
-.app-shortcuts img{display:block;width:32px;height:32px;border-radius:8px;box-shadow:0 1px 3px #20314026}
+.app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.app-shortcuts a:active{background:rgba(125,135,145,.22)}
+.app-shortcuts a[href$="/Retomar/"] img{background:#fff}
+.app-shortcuts{margin-inline:auto;width:min(100%,1080px)}
+.app-shortcuts img{display:block;-webkit-user-drag:none;width:32px;height:32px;border-radius:8px;box-shadow:0 1px 3px #20314026}
 .app-shortcuts a:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 @media(hover:hover){.app-shortcuts a:hover{background:rgba(130,130,130,.12)}}
-@media(max-width:700px){.app-shortcuts{margin-inline:auto}}
+@media(max-width:700px){.app-shortcuts{justify-content:center}}
 </style>
 </head>
 <body>
@@ -1312,7 +1315,7 @@ button.prog.prog-hit{display:flex; flex-direction:column; gap:5px; min-width:118
   }
 
 
-  var APP_VERSAO    = '0.19';
+  var APP_VERSAO    = '0.20';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
