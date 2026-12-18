@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Minha estante · V0.22 -->
+<!-- Minha estante · V0.23 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -456,7 +456,7 @@ button.prog.prog-hit{display:flex; flex-direction:column; gap:5px; min-width:118
 .app [hidden]{display:none!important}
 .app.sem-col_ano .c-year,.app.sem-col_cat .c-cat,.app.sem-col_prog .c-prog{display:none!important}
 .hero,.topbar .hero{margin-bottom:12px}
-.shelf{max-height:104px;overflow:auto;scrollbar-width:thin}
+.shelf{max-height:none;overflow:visible}
 .search{min-width:0}
 .search input{min-width:0;width:0}
 .search input::placeholder{color:var(--ink-soft);opacity:.9}
@@ -514,7 +514,7 @@ thead th[aria-sort="ascending"],thead th[aria-sort="descending"]{color:var(--pri
   .list-controls{gap:6px;margin:0 0 10px}
   .lc-sort{padding:4px 10px}
   .hero .readbar{margin-top:10px}
-  .shelf{margin-top:12px;max-height:90px}
+  .shelf{margin-top:12px}
   .stat{min-height:34px;padding:5px 9px;gap:6px}
   .tag-chip{min-height:32px}
   .table-wrap{overflow:visible}
@@ -605,7 +605,7 @@ thead th[aria-sort="ascending"],thead th[aria-sort="descending"]{color:var(--pri
 .readbar-top .readbar-percent{font-size:16px;color:var(--primary-ink);font-weight:600;line-height:1}
 .readbar-bar{height:7px;background:var(--track)}
 .readbar-fill{border-radius:99px}
-.app-shortcuts{gap:6px;margin:3px auto 8px;border-bottom:1px solid var(--line);padding-bottom:5px}
+.app-shortcuts{gap:6px;margin:0 auto 10px;padding:0}
 .app-shortcuts a{width:44px;height:44px;border-radius:10px}
 .app-shortcuts img{width:31px;height:31px;border-radius:8px;box-shadow:0 1px 3px #0002}
 .app-shortcuts a:focus-visible{outline-color:var(--primary)}
@@ -779,13 +779,14 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
   .stat{min-height:36px;padding:7px 8px;gap:6px}
   .stat-lbl{font-size:12px;line-height:1.15}
   .stat-num{font-size:12px;padding-left:0}
-  .shelf{margin-top:10px;max-height:78px}
+  .shelf{margin-top:10px;padding:8px 10px;gap:3px}
+  .spine{width:6px;height:20px}
   .readbar{padding:9px 11px;margin-top:10px}
   .readbar-copy{display:grid;gap:3px}
   .readbar-label{font-size:12px}
   .readbar-count{font-size:11.5px}
   .readbar-top .readbar-percent{font-size:15px}
-  .app-shortcuts{margin-top:2px;gap:10px;margin-bottom:8px;justify-content:center}
+  .app-shortcuts{gap:10px;margin:0 auto 10px;justify-content:center}
   .viewbar{gap:6px;margin-bottom:9px}
   .vswitch button{padding:7px 9px}
   .viewbar-right{gap:5px}
@@ -1741,7 +1742,7 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
   }
 
 
-  var APP_VERSAO    = '0.22';
+  var APP_VERSAO    = '0.23';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -2385,12 +2386,12 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
   function mount(){
     app=document.getElementById('app');
     app.innerHTML =
-      '<div class="topbar">'
+      document.getElementById('app-shortcuts-template').innerHTML
+      +'<div class="topbar">'
         +'<header class="hero" id="hero"></header>'
         +'<button class="sinc-ind sinc-hero sinc-desligado" id="sincbtn" title="Sincronização" aria-label="Sincronização">'+svg(IC.nuvem,20)+'<span id="sinctxt" class="sr-only">Nuvem</span></button>'
       +'</div>'
       +'<button id="syncnotice" class="syncnotice" hidden aria-live="polite"></button>'
-      +document.getElementById('app-shortcuts-template').innerHTML
       +'<div class="viewbar">'
         +'<div class="vswitch" id="vswitch" role="group" aria-label="Visualização">'
           +'<button data-v="lista" aria-pressed="false">'+svg(IC.list,15)+' Lista</button>'
