@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Minha estante · V0.24 -->
+<!-- Minha estante · V0.25 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -549,6 +549,24 @@ thead th[aria-sort="ascending"],thead th[aria-sort="descending"]{color:var(--pri
   .pill{font-size:11.5px;padding:5px 7px;gap:4px}
 }
 
+
+.pwa-install{--pwa-border:var(--line);--pwa-surface:var(--card);--pwa-muted:var(--ink-soft);--pwa-accent:var(--primary);--pwa-on:var(--primary-on)}
+/* Instalação — composição comum aos aplicativos, com as cores de cada tema. */
+.pwa-install{box-sizing:border-box;display:grid;gap:9px;margin:0 0 16px;padding:14px;border:1px solid var(--pwa-border,var(--line,#d8d4d0));border-radius:12px;background:var(--pwa-surface,var(--card,#fff));color:inherit;text-align:left}
+.pwa-install[hidden],.pwa-install-guide[hidden]{display:none!important}
+.pwa-install #pwa-install-title{font-family:inherit;font-size:15px;font-weight:600;line-height:1.3;margin:0;color:inherit}
+.pwa-install .pwa-install-status{font-size:13px;line-height:1.4;margin:0;color:var(--pwa-muted,var(--ink-soft,#666));overflow-wrap:anywhere}
+.pwa-install .pwa-install-action{box-sizing:border-box;display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:44px;padding:9px 12px;border:1px solid transparent;border-radius:9px;background:var(--pwa-accent,#6e2639);color:var(--pwa-on,#fff);font:inherit;font-size:13.5px;font-weight:600;line-height:1.3;cursor:pointer}
+.pwa-install .pwa-install-action:disabled{opacity:.65;cursor:default}
+.pwa-install .pwa-install-action:focus-visible{outline:2px solid var(--pwa-accent,#6e2639);outline-offset:2px}
+.pwa-install .pwa-install-action svg{width:18px;height:18px;flex:none}
+.pwa-install .pwa-install-guide{border-top:1px solid var(--pwa-border,var(--line,#d8d4d0));padding-top:10px;font-size:13px;line-height:1.46;color:var(--pwa-muted,var(--ink-soft,#666));overflow-wrap:anywhere}
+.pwa-install .pwa-install-guide strong{color:inherit;font-size:13px}
+.pwa-install .pwa-install-guide ol{padding-left:20px;margin:6px 0}
+.pwa-install .pwa-install-guide li+li{margin-top:4px}
+.pwa-install .pwa-install-guide p{font-size:12px;margin:8px 0 0;line-height:1.4;color:inherit}
+.settings-stack>.pwa-install{margin-bottom:0}
+
 </style>
 <style>
 .app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:4px 0 8px;padding:0}
@@ -978,63 +996,54 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
     }catch(e){}
   }
 
-  // "Instalar" mora no menu "Mais opções". Some do menu quando ja instalado.
-  var promptInstalar = null;
-  function verInstalar(mostrar){
-    var b = document.getElementById('cfgInst');   // botao "Instalar" dentro de Personalizar
-    if(b) b.style.display = mostrar ? '' : 'none';
+/* Instalação PWA — ação única em Configurações; sem alterar dados ou preferências. */
+function createInstallPanel(headingTag){
+  var pending=null, phase='waiting', epoch=0;
+  var display=window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null;
+  var installed=function(){return !!((display&&display.matches)||navigator.standalone===true);};
+  var download='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 7v7m-3-3 3 3 3-3m-4 6h2"/></svg>';
+  function state(){
+    if(installed())return {label:'Aplicativo instalado',status:'Você está usando o aplicativo instalado.',disabled:true};
+    if(phase==='prompting')return {label:'Aguardando confirmação…',status:'Confirme ou cancele a instalação na janela do navegador.',disabled:true};
+    if(pending)return {label:'Instalar aplicativo',status:'Instale para acessar diretamente pelo seu dispositivo.'};
+    if(phase==='requested')return {label:'Como instalar',status:'Instalação solicitada. Aguarde o ícone aparecer na lista de aplicativos.'};
+    if(phase==='dismissed')return {label:'Como instalar',status:'Instalação cancelada. Você pode consultar as instruções ou tentar novamente quando o navegador permitir.'};
+    if(phase==='error')return {label:'Como instalar',status:'Não foi possível iniciar a instalação. Consulte as instruções ou tente novamente.'};
+    return {label:'Como instalar',status:'Instale pelo menu do navegador. Consulte as instruções abaixo.'};
   }
-  function ligarInstalacao(){
-    if(jaInstalado()){ verInstalar(false); return; }
-    window.addEventListener('beforeinstallprompt', function(e){
-      e.preventDefault();
-      promptInstalar = e;
-      verInstalar(true);
-    });
-    window.addEventListener('appinstalled', function(){
-      promptInstalar = null;
-      verInstalar(false);
-    });
+  function guide(){
+    var ua=navigator.userAgent||'', ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    if(ios)return '<strong>iPhone ou iPad</strong><ol><li>Abra esta página no Safari.</li><li>Toque em Compartilhar.</li><li>Escolha Adicionar à Tela de Início e confirme.</li></ol>';
+    if(/Android/i.test(ua))return '<strong>Android</strong><ol><li>Abra esta página no navegador do aparelho, como o Chrome.</li><li>No menu de três pontos, escolha Instalar app ou Adicionar à tela inicial.</li><li>Confirme a instalação.</li></ol>';
+    return '<strong>Computador</strong><ol><li>Abra a página em um navegador compatível, como Chrome ou Edge.</li><li>Procure o ícone de instalação na barra de endereço ou a opção de instalar no menu do navegador.</li><li>Confirme a instalação.</li></ol>';
   }
-  function jaInstalado(){
-    try{
-      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
-             || window.navigator.standalone === true;
-    }catch(e){ return false; }
+  function html(){
+    var s=state(), tag=headingTag==='h2'?'h2':'h3';
+    return '<section id="pwa-install-panel" class="pwa-install" aria-labelledby="pwa-install-title"'+(installed()?' hidden':'')+'><'+tag+' id="pwa-install-title">Aplicativo</'+tag+'><p class="pwa-install-status" id="pwa-install-status" role="status" aria-live="polite">'+s.status+'</p><button type="button" class="pwa-install-action" data-pwa-install aria-describedby="pwa-install-status"'+(s.disabled?' disabled':'')+(!pending&&phase!=='prompting'?' aria-controls="pwa-install-guide" aria-expanded="false"':'')+'>'+download+'<span>'+s.label+'</span></button><div class="pwa-install-guide" id="pwa-install-guide" hidden>'+guide()+'<p>Se a opção não aparecer, abra o endereço fora do navegador interno de outro aplicativo. Os dados locais não são alterados por este botão.</p></div></section>';
   }
-
-  // Passo a passo muda conforme o aparelho: o Chrome do Android oferece o
-  // prompt, o iPhone so instala pelo Safari, e no computador o atalho fica
-  // na barra de endereco.
-  function comoInstalar(){
-    var ua = navigator.userAgent || '';
-    var iOS = /iPad|iPhone|iPod/.test(ua)
-              || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var android = /Android/.test(ua);
-    if(iOS){
-      return 'No iPhone ou iPad a instalacao so acontece pelo Safari:\n\n'
-           + '1. Abra esta pagina no Safari\n'
-           + '2. Toque no botao Compartilhar (o quadrado com a seta para cima)\n'
-           + '3. Escolha "Adicionar a Tela de Inicio"';
-    }
-    if(android){
-      return 'No Android:\n\n'
-           + '1. Toque no menu do navegador (os tres pontinhos)\n'
-           + '2. Escolha "Adicionar a tela inicial" ou "Instalar aplicativo"';
-    }
-    return 'No computador:\n\n'
-         + '1. Procure o icone de instalar na barra de endereco, a direita\n'
-         + '2. Ou abra o menu do navegador e escolha "Instalar Minha estante"';
+  function refresh(){
+    var panel=document.getElementById('pwa-install-panel');if(!panel)return;
+    var s=state(),b=panel.querySelector('[data-pwa-install]'),g=panel.querySelector('.pwa-install-guide');
+    panel.hidden=installed();panel.querySelector('.pwa-install-status').textContent=s.status;
+    b.disabled=!!s.disabled;b.querySelector('span').textContent=s.label;
+    if(pending||phase==='prompting'){g.hidden=true;b.removeAttribute('aria-expanded');b.removeAttribute('aria-controls');}
+    else{b.setAttribute('aria-controls','pwa-install-guide');b.setAttribute('aria-expanded',String(!g.hidden));}
   }
-
-  function pedirInstalacao(){
-    if(!promptInstalar){ alert(comoInstalar()); return; }
-    promptInstalar.prompt();
-    promptInstalar.userChoice.then(function(){
-      promptInstalar = null;
-      verInstalar(false);   // esconde o item "Instalar" (em Personalizar) apos a escolha
-    });
+  async function activate(button){
+    if(installed()||phase==='prompting')return;
+    if(!pending){var g=button.closest('.pwa-install').querySelector('.pwa-install-guide');g.hidden=!g.hidden;button.setAttribute('aria-expanded',String(!g.hidden));return;}
+    var request=pending, mark=epoch;pending=null;phase='prompting';refresh();
+    try{await request.prompt();var choice=await request.userChoice;if(mark===epoch&&phase==='prompting')phase=choice&&choice.outcome==='accepted'?'requested':'dismissed';}
+    catch(error){if(mark===epoch&&phase==='prompting')phase='error';}
+    refresh();
   }
+  window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();if(installed())return;epoch++;pending=event;phase='ready';refresh();});
+  window.addEventListener('appinstalled',function(){epoch++;pending=null;phase='requested';refresh();});
+  if(display){if(display.addEventListener)display.addEventListener('change',refresh);else if(display.addListener)display.addListener(refresh);}
+  document.addEventListener('click',function(event){var b=event.target.closest&&event.target.closest('[data-pwa-install]');if(b){event.preventDefault();activate(b);}},true);
+  return {html:html,refresh:refresh};
+}
+  var installPanel;
 
   // ======================= sincronizacao por GitHub Gist =======================
   // Os dados vivem no localStorage; o Gist secreto e a copia central.
@@ -1650,6 +1659,7 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
       '<div class="modal" role="dialog" aria-modal="true">'
       + '<div class="modal-head"><h2>Personalizar</h2>'
       +   '<button class="icon-btn" id="cfgx" aria-label="Fechar">'+svg(IC.x)+'</button></div>'
+      + installPanel.html()
 
       + '<h3 class="sinc-sub">Cor de destaque</h3>'
       + '<p class="dica">Define a cor de destaque da interface e do ícone. A cor da barra do navegador permanece fixa.</p>'
@@ -1677,12 +1687,11 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
 
       + '<div class="sinc-sep"></div>'
       + '<h3 class="sinc-sub">Dados</h3>'
-      + '<p class="dica">Backup do acervo em arquivo JSON e instalação como aplicativo.</p>'
+      + '<p class="dica">Backup do acervo em arquivo JSON.</p>'
       + '<div class="sinc-acoes">'
       +   '<button type="button" class="btn-ghost sm" id="cfgImp">'+svg(IC.up,14)+' Importar</button>'
       +   '<button type="button" class="btn-ghost sm" id="cfgExp">'+svg(IC.down,14)+' Exportar</button>'
       +   '<button type="button" class="btn-ghost sm" id="cfgRecovery" hidden>Última cópia de segurança</button>'
-      +   '<button type="button" class="btn-ghost sm" id="cfgInst">'+svg(IC.baixar,14)+' Instalar aplicativo</button>'
       + '</div>'
 
       + '<div class="modal-foot">'
@@ -1729,12 +1738,10 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
       persist();
       agendarEnvio();          // preferencia viaja junto na sincronizacao
     });
-    // Dados: importar / exportar / instalar (fecha o modal e executa a acao)
+    // Dados: importar / exportar (fecha o modal e executa a ação)
     document.getElementById('cfgExp').addEventListener('click', function(){ cancelarConfig(acentoSalvo,ocultoSalvo); doExport(); });
     document.getElementById('cfgImp').addEventListener('click', function(){ cancelarConfig(acentoSalvo,ocultoSalvo); importFile.click(); });
-    document.getElementById('cfgInst').addEventListener('click', function(){ cancelarConfig(acentoSalvo,ocultoSalvo); pedirInstalacao(); });
     var rec=document.getElementById('cfgRecovery');try{var copia=localStorage.getItem(RECOVERY_KEY);if(copia){rec.hidden=false;rec.addEventListener('click',function(){downloadJson(JSON.parse(copia),'estante-copia-de-seguranca-'+stamp()+'.json');});}}catch(e){}
-    verInstalar(!jaInstalado());   // esconde "Instalar" quando ja instalado
   }
 
   function cancelarConfig(acentoSalvo, ocultoSalvo){
@@ -1746,7 +1753,7 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
   }
 
 
-  var APP_VERSAO    = '0.24';
+  var APP_VERSAO    = '0.25';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -2465,7 +2472,7 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
       if(j>=0) fCats.splice(j,1); else fCats.push(val);
       renderStats(); renderTable();
     });
-    // Importar/Exportar/Instalar agora ficam dentro de Personalizar (abrirConfig).
+    // Importar, exportar e instalar ficam dentro de Personalizar.
     importFile.addEventListener('change', function(){ if(importFile.files && importFile.files[0]){ doImport(importFile.files[0]); importFile.value=''; } });
     document.getElementById('add').addEventListener('click', function(){ openModal(null); });
     document.getElementById('clearfilters').addEventListener('click',clearFilters);
@@ -2575,7 +2582,7 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
   }
 
   montarPWA();
-  ligarInstalacao();
+  installPanel=createInstallPanel('h3');
   registrarSW();
 
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', mount); else mount();

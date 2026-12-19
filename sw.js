@@ -1,5 +1,5 @@
-// Minha Estante V0.24 — shell local e rede primeiro, sem interferir nos outros apps.
-const CACHE='estante-v5';
+// Minha Estante V0.25 — shell local e rede primeiro, sem interferir nos outros apps.
+const CACHE='estante-v6';
 const SCOPE=self.registration.scope;
 const SHELL=new URL('index.html',SCOPE).href;
 
