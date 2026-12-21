@@ -2,6 +2,7 @@
 // Casos isolados: simula armazenamento e rede, nunca usa credenciais ou Gists reais.
 const fs=require('node:fs');
 const path=require('node:path');
+const suiteSource=fs.readFileSync(path.join(__dirname,'..','suite-ui.js'),'utf8');
 
 async function runTests(html){
   const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -12,10 +13,11 @@ async function runTests(html){
     const map=new Map(Object.entries(initial)), alerts=[], downloads=[], timers=[], fields={};
     const localStorage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};
     const document={getElementById:k=>fields[k]||null};
-    const ctx=new Function('localStorage','document','alert','confirm','setTimeout','clearTimeout','downloads',instrument);
-    const a=ctx(localStorage,document,x=>alerts.push(x),()=>true,(fn,ms)=>{timers.push({fn,ms});return timers.length;},id=>{if(timers[id-1])timers[id-1].cancelled=true;},downloads);
+    const suite=new Function('globalThis','localStorage','document',suiteSource+'\nreturn globalThis.RetomarSuite;')({},localStorage,undefined);
+    const ctx=new Function('localStorage','document','alert','confirm','setTimeout','clearTimeout','downloads','RetomarSuite',instrument);
+    const a=ctx(localStorage,document,x=>alerts.push(x),()=>true,(fn,ms)=>{timers.push({fn,ms});return timers.length;},id=>{if(timers[id-1])timers[id-1].cancelled=true;},downloads,suite);
     a.setUIStubs();
-    return {a,map,alerts,downloads,timers,fields};
+    return {a,map,alerts,downloads,timers,fields,suite};
   }
   const k='minha-estante:v2', old='minha-estante:v1', b=(x={})=>({id:'livro-1',title:'Introdução à Sociologia',author:'José',pages:100,pagesRead:20,status:'lendo',...x});
   const raw=(books,updatedAt='2026-12-01T00:00:00.000Z')=>JSON.stringify({v:3,books,updatedAt});
@@ -28,7 +30,7 @@ async function runTests(html){
   await test('Legado válido migra sem perder páginas',()=>{let {a,map}=fixture({[old]:JSON.stringify([b()])});a.load();equal(a.getBooks()[0].pagesRead,20);assert(JSON.parse(map.get(k)).books.length===1);});
   await test('Acervo local ilegível preservado',()=>{let {a,map}=fixture({[k]:'{erro'});a.load();assert(!a.persist());equal(map.get(k),'{erro');assert(a.state().armazenamentoInvalido);});
   await test('Aba desatualizada não sobrescreve outra',()=>{let {a,map}=fixture({[k]:raw([b()])});a.load();map.set(k,raw([b({title:'Novo em outra aba'})],'nova'));a.setBooks([b({title:'antigo'})]);assert(!a.persist());equal(JSON.parse(map.get(k)).books[0].title,'Novo em outra aba');assert(a.state().conflitoLocal);});
-  await test('Backup inclui preferências e tema, não token',()=>{let {a}=fixture();a.setBooks([b()]);a.setPrefs({q:'josé',cfg:{acento:'oliva',oculto:{estante:true}}});a.setTheme(true);a.gravarToken('token-ficticio');let p=a.backupPayload();equal(p.prefs.cfg.acento,'oliva');equal(p.prefs.dark,true);assert(!JSON.stringify(p).includes('token-ficticio'));assert(!('dark' in a.payload().prefs));});
+  await test('Backup inclui preferências e tema, não token',()=>{let {a,suite}=fixture();suite.createRecoveryKey('minha-estante').set('chave-original-ficticia');a.setBooks([b()]);a.setPrefs({q:'josé',cfg:{acento:'oliva',oculto:{estante:true}}});a.setTheme(true);a.gravarToken('token-ficticio');let p=a.backupPayload();equal(p.prefs.cfg.acento,'oliva');equal(p.prefs.dark,true);assert(!JSON.stringify(p).includes('token-ficticio'));assert(!JSON.stringify(p).includes('chave-original-ficticia'));assert(!('dark' in a.payload().prefs));});
   await test('Backup antigo e novo compatíveis',()=>{let {a}=fixture();assert(a.adotarPayload([b()]));assert(a.adotarPayload({books:[b()]}));assert(a.adotarPayload({v:2,d:[b()],prefs:{cfg:{acento:'oliva'}}}));equal(a.CFG().acento,'oliva');});
   await test('Personalização temporária não entra no backup e Esc reverte',()=>{let {a}=fixture();a.setConfigOriginal({acento:'vinho',oculto:{}});a.setConfig({acento:'oliva',oculto:{chips:true}});equal(a.payload().prefs.cfg.acento,'vinho');a.cancelarConfig();equal(a.CFG().acento,'vinho');equal(a.CFG().oculto,{});});
   await test('Remoto malformado é rejeitado',()=>{let {a}=fixture();let threw=false;try{a.validarRemoto({d:[b(),null]});}catch(e){threw=true;}assert(threw);});
