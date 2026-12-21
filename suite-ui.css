@@ -1,4 +1,4 @@
-/* Suite Retomar — versão 1.0.0. Composição compartilhada; cores locais por variáveis. */
+/* Suite Retomar — versão 1.1.0. Composição compartilhada; cores locais por variáveis. */
 .app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:0 0 8px;padding:0 4px}
 .app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .app-shortcuts a:active{background:rgba(125,135,145,.22)}
@@ -54,3 +54,189 @@ nav.app-shortcuts img{width:32px;height:32px;border-radius:8px;box-shadow:0 1px 
 .suite-sync .suite-sync-status+ .sync-state,.suite-sync .suite-sync-status+ .sinc-estado{font-size:12px;margin:6px 0 12px;min-height:0;padding:6px 0;background:transparent;border:none}
 .suite-sync .suite-sync-status+ .sync-state svg{display:none}
 .suite-sync .suite-sync-status strong{font-size:13px;font-weight:600}
+
+/* Etapa 2 — controles de Retomar 1.15.3, adaptados sem trocar o DOM dos apps.
+   A identidade, as cores semânticas e os tamanhos das ações compactas são locais. */
+html[data-suite-components] {
+  --suite-control-radius:12px;
+  --suite-dialog-radius:20px;
+  --suite-control-height:46px;
+  --suite-menu-height:44px;
+  --suite-toast-bg:rgba(26,48,62,.95);
+  --suite-toast-ink:#f0f9fc;
+  --suite-toast-shadow:0 12px 30px -15px rgba(10,39,58,.45);
+  --suite-focus:var(--primary-ink,var(--primary,var(--rose-dark,#067f79)));
+  --suite-focus-wash:color-mix(in srgb,var(--suite-focus) 14%,transparent);
+  --suite-rule:var(--border,var(--line,#d9dfe4));
+}
+html[data-suite-components="estante"] .app {
+  --suite-focus:var(--primary-ink,var(--primary));
+  --suite-rule:var(--line);
+}
+html[data-suite-components="leituras"] .app {
+  --suite-focus:var(--wine-fg);
+  --suite-rule:var(--line);
+}
+html[data-suite-components="silhuetta"] {
+  --suite-focus:var(--theme-accent-ink,var(--rose-dark,#89516c));
+  --suite-rule:var(--border,#eee3e7);
+}
+/* Ações com texto; não se aplica a chips, toggles, ícones da nuvem,
+   navegação por abas, ou controles numéricos compactos de uma lista. */
+html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar) {
+  border-radius:var(--suite-control-radius);
+  min-width:0;
+  line-height:1.35;
+  transition-property:background-color,border-color,box-shadow,color,transform;
+  transition-duration:.18s;
+  transition-timing-function:ease;
+}
+html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar):not(.sm,.btn-sm,.mini,.toast-action,.toast-btn,#undodel) {
+  min-height:var(--suite-control-height);
+}
+html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.sync-primary,.btn-estudar):disabled {
+  opacity:.55;cursor:not-allowed;box-shadow:none;transform:none;
+}
+html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar):focus-visible {
+  outline:2px solid var(--suite-focus);outline-offset:2px;
+}
+html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar):not(:disabled):active {
+  transform:scale(.975);
+}
+@media(hover:hover) {
+  html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar):not(:disabled):hover {
+    transform:translateY(-1px);
+  }
+}
+html[data-suite-components] :is(.btn-ghost,.btn.ghost,.btn-plain):not(:disabled):is(:hover,:focus-visible) {
+  border-color:var(--suite-focus);color:var(--suite-focus);
+}
+html[data-suite-components="estante"] .prog-edit .btn-ghost {min-height:32px}
+html[data-suite-components="estante"] .toolbar :is(.search,.tool-select,.btn-wine){min-height:46px}
+html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar) svg{flex-shrink:0}
+@media(prefers-reduced-motion:reduce) {
+  html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar) {
+    transition:none!important;transform:none!important;
+  }
+}
+html[data-suite-components][data-motion=off] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar) {
+  transition:none!important;transform:none!important;
+}
+
+/* Campos de edição, sem capturar checkboxes, swatches, ficheiros ou ranges. */
+html[data-suite-components] :is(.field,.fld) {
+  min-width:0;
+}
+html[data-suite-components]:not([data-suite-components="silhuetta"]) :is(.field,.fld){margin-bottom:16px}
+html[data-suite-components] :is(.field,.fld)>label,
+html[data-suite-components] .sync-label {
+  font-size:13px;line-height:1.4;font-weight:600;letter-spacing:normal;text-transform:none;
+}
+html[data-suite-components] :is(.field,.fld) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=hidden]),select,textarea),
+html[data-suite-components] :is(.sync-input,.tool-select,.history-controls select) {
+  box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--suite-control-height);
+  border-radius:var(--suite-control-radius);line-height:1.45;
+}
+html[data-suite-components] :is(.field,.fld) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=hidden]),select,textarea):focus,
+html[data-suite-components] :is(.sync-input,.tool-select,.history-controls select):focus {
+  outline:none;border-color:var(--suite-focus);box-shadow:0 0 0 3px var(--suite-focus-wash);
+}
+html[data-suite-components] :is(.field,.fld) :is(input,select,textarea):is(.invalid,[aria-invalid=true]):focus {
+  border-color:var(--red,#b04852);box-shadow:0 0 0 2px rgba(176,72,82,.2);
+}
+
+/* Geometria comum de diálogo. Cada app continua responsável por sua abertura,
+   rolagem, histórico, foco, descarte e confirmação. */
+html[data-suite-components] :is(.modal,.sync-dialog) {
+  border-radius:var(--suite-dialog-radius);
+  box-shadow:0 24px 80px -25px rgba(18,48,70,.4);
+}
+html[data-suite-components] :is(.modal-head,.modal-h,.sync-header) {
+  gap:10px;align-items:center;border-bottom:1px solid var(--suite-rule);
+}
+html[data-suite-components] :is(.modal-head h2,.modal-h h3,.sync-header h2) {
+  font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.025em;
+  min-width:0;overflow-wrap:anywhere;margin:0;
+}
+html[data-suite-components] :is(.modal-head,.modal-h,.sync-header) :is(.icon-btn,.sync-close) {
+  width:44px;height:44px;min-width:44px;min-height:44px;display:grid;place-items:center;
+  border-radius:var(--suite-control-radius);flex:none;
+}
+html[data-suite-components] :is(.modal-head,.sync-header) {padding-bottom:12px;margin-bottom:16px}
+html[data-suite-components] :is(.modal-foot,.modal-f) {
+  border-top:1px solid var(--suite-rule);gap:10px;
+}
+html[data-suite-components] :is(.modal-foot,.modal-f,.sync-buttons) :is(.btn,.btn-wine,.btn-ghost,.btn-danger,button) {
+  min-height:var(--suite-control-height);white-space:normal;overflow-wrap:anywhere;
+  justify-content:center;text-align:center;
+}
+html[data-suite-components] .modal-foot {flex-wrap:wrap;align-items:center;padding-top:12px}
+html[data-suite-components="estante"] .modal {padding:20px;overscroll-behavior:contain}
+html[data-suite-components="leituras"] .modal {overscroll-behavior:contain}
+html[data-suite-components="concursos"] .modal-h {
+  background:var(--surface);color:var(--text);padding:14px 20px;
+}
+html[data-suite-components="concursos"] .modal-h h3{color:var(--text)}
+html[data-suite-components="concursos"] .modal-h .pn-ic{color:var(--primary-ink);background:var(--primary-soft);border-radius:10px!important}
+html[data-suite-components="concursos"] .modal-h .icon-btn{color:var(--text);background:var(--surface-2);border-color:var(--border)}
+html[data-suite-components="concursos"] .modal-b{padding:16px 20px 20px;min-height:0}
+html[data-suite-components="silhuetta"] .sync-header{margin-bottom:16px}
+html[data-suite-components="silhuetta"] .sync-close{border:1px solid var(--suite-rule);background:transparent}
+html[data-suite-components="silhuetta"] .sync-close svg{width:22px;height:22px}
+@media(max-width:650px) {
+  html[data-suite-components] :is(.field,.fld) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=hidden]),select,textarea),
+  html[data-suite-components] .sync-input {font-size:16px}
+  html[data-suite-components="concursos"] .modal{border-radius:var(--suite-dialog-radius) var(--suite-dialog-radius) 0 0}
+  html[data-suite-components="concursos"] .modal-h{padding:12px 14px}
+  html[data-suite-components="concursos"] .modal-b{padding:14px 16px 16px}
+  html[data-suite-components="estante"] .modal{padding:16px}
+  html[data-suite-components] :is(.modal-foot,.modal-f,.sync-buttons) :is(.btn,.btn-wine,.btn-ghost,.btn-danger,button){min-height:48px}
+}
+
+/* Menus ancorados permanecem ancorados; o posicionamento continua a medir
+   o menu real no viewport e a rolagem só aparece se ele não couber. */
+html[data-suite-components] :is(.menu,.fmenu) {
+  border-radius:var(--suite-control-radius);padding:6px;
+  max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);
+  overflow:auto;overscroll-behavior:contain;
+  box-shadow:0 12px 30px -12px rgba(10,39,58,.35);
+}
+html[data-suite-components] :is(.menu-item,.fmenu-item,.fmenu-clear) {
+  min-height:var(--suite-menu-height);border-radius:8px;
+  line-height:1.35;white-space:normal;overflow-wrap:anywhere;
+}
+html[data-suite-components] :is(.menu-item,.fmenu-item,.fmenu-clear):focus-visible {
+  outline:2px solid var(--suite-focus);outline-offset:-2px;
+}
+html[data-suite-components="concursos"] .drawer-nav :is(button,a),
+html[data-suite-components="silhuetta"] .mobile-drawer-panel .nav-btn {
+  min-height:var(--suite-menu-height);border-radius:var(--suite-control-radius);
+}
+
+/* Aviso breve, igual ao Retomar: fundo escuro, texto legível e ação de
+   desfazer como link. São preservados os timers, estados e callbacks locais. */
+html[data-suite-components] :is(.toast,.suite-toast) {
+  background:var(--suite-toast-bg);color:var(--suite-toast-ink);
+  border:1px solid rgba(255,255,255,.15);border-radius:13px;
+  padding:12px 17px;gap:15px;display:flex;align-items:center;flex-wrap:wrap;
+  width:max-content;max-width:min(500px,calc(100% - 28px));
+  font-size:12px;font-weight:500;line-height:1.5;box-shadow:var(--suite-toast-shadow);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  overflow-wrap:anywhere;
+}
+html[data-suite-components] :is(.toast,.suite-toast) > :is(span,.toast-message) {min-width:0;overflow-wrap:anywhere}
+html[data-suite-components] .toast :is(.toast-btn,.toast-action,#undodel) {
+  min-height:34px;padding:4px 0;background:transparent;color:inherit;
+  border:0;box-shadow:none;text-decoration:underline;text-underline-offset:2px;
+  font:inherit;white-space:nowrap;transform:none;
+}
+html[data-suite-components] .toast :is(.toast-btn,.toast-action,#undodel):hover{background:transparent;color:inherit}
+html[data-suite-components] :is(.toast,.suite-toast) button:focus-visible{outline:2px solid #f0f9fc;outline-offset:2px}
+html[data-suite-components] :is(.toast,.suite-toast)[hidden],
+html[data-suite-components] .toast button[hidden]{display:none!important}
+html[data-suite-components] .suite-toast {
+  position:fixed;bottom:calc(26px + env(safe-area-inset-bottom,0px));left:50%;
+  transform:translateX(-50%);z-index:400;pointer-events:none;
+}
+
+html[data-suite-components="estante"] .toast,html[data-suite-components="leituras"] .toast{bottom:calc(26px + env(safe-area-inset-bottom,0px))}
