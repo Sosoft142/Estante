@@ -109,3 +109,21 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel});
  function start(){let queued=false;const schedule=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;decorate()})};new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sync-state','hidden']});decorate();browserBack()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })(globalThis);
+
+/* Mensagens breves sem ação. Confirmações destrutivas e erros persistentes
+   continuam em seus fluxos próprios; não usar este aviso como confirmação de nuvem. */
+(function(root){
+ let timer=0;
+ function notify(message){
+  let region=document.getElementById('suite-notification');
+  if(!region){
+   region=document.createElement('div');region.id='suite-notification';
+   region.className='suite-toast';region.setAttribute('role','status');
+   region.setAttribute('aria-live','polite');region.setAttribute('aria-atomic','true');
+   document.body.appendChild(region);
+  }
+  clearTimeout(timer);region.hidden=false;region.textContent=String(message);
+  timer=setTimeout(()=>{region.hidden=true;region.textContent='';},6000);
+ }
+ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{notify});
+})(globalThis);
