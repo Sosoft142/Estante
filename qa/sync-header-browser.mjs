@@ -191,3 +191,6 @@ try{
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r));}
+
+// A revisão de listas usa dados independentes, sem rede e sem credenciais.
+await import('./list-browser.mjs');

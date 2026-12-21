@@ -1732,7 +1732,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.32';
+  var APP_VERSAO    = '0.33';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -1788,7 +1788,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   function inteiro(v){ var n=num(v); return n!=null && Number.isSafeInteger(n)?n:null; }
   function pagina(v){ var n=inteiro(v); return n==null?null:Math.max(0,n); }
   function texto(v){ return typeof v==='string'?v:typeof v==='number'?String(v):''; }
-  function buscaNormal(v){ return texto(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR'); }
+  function buscaNormal(v){ return RetomarSuite.normalizeSearch(texto(v)); }
   function marcaNova(){ var t=Date.parse(dataUpdatedAt); return new Date(Math.max(Date.now(),Number.isFinite(t)?t+1:0)).toISOString(); }
   function listaPayload(p){ return Array.isArray(p)?p:p && Array.isArray(p.d)?p.d:p && Array.isArray(p.books)?p.books:null; }
   function listaValida(lista){ return Array.isArray(lista) && lista.every(function(b){ return b && typeof b==='object' && !Array.isArray(b) && typeof b.title==='string' && !!b.title.trim(); }); }
@@ -2133,7 +2133,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     if(list.length===0){
       html='<div class="empty">'+(total===0
         ? '<p class="empty-big">Estante vazia.</p><p>Inclua o primeiro livro ou restaure seu acervo.</p><div class="empty-actions"><button class="btn-wine" data-act="newbook">Adicionar livro</button><button class="btn-ghost" data-act="importbackup">Importar backup</button></div>'
-        : '<p class="empty-big">Nenhum livro corresponde aos filtros.</p><button class="btn-ghost sm" data-act="clearall">Limpar filtros</button>')+'</div>';
+        : '<p class="empty-big">Nenhum livro encontrado.</p><p>Altere a busca ou os filtros para ver mais livros.</p><button class="btn-ghost sm suite-list-reset" data-act="clearall">Limpar filtros</button>')+'</div>';
     } else {
       var clearTh='<th class="c-actions">Ações</th>';
       var head='<thead><tr>'+headCell('title','Título','c-title')+headCell('author','Autor','c-author')
@@ -2161,7 +2161,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     if(editProgId){ var _pi=tw.querySelector('.prog-input'); if(_pi){ try{ _pi.focus(); _pi.select(); }catch(e){} } }
     if(foco && !editProgId){Array.prototype.some.call(tw.querySelectorAll('[data-act]'),function(el){if(el.getAttribute('data-act')===foco.act && el.getAttribute('data-id')===foco.id && el.getAttribute('data-k')===foco.k && el.getAttribute('data-col')===foco.col && el.getAttribute('data-s')===foco.s && el.getAttribute('data-val')===foco.val){el.focus({preventScroll:true});return true;}});}
     posicionarMenus(); renderTagbar();
-    var filtros=document.getElementById('activefilters');if(filtros){filtros.hidden=!anyFilter();document.getElementById('filtercount').textContent=list.length+' de '+total+' livros';}
+    var filtros=document.getElementById('activefilters');if(filtros){filtros.hidden=!anyFilter();globalThis.RetomarSuite.setResultCount(document.getElementById('filtercount'),globalThis.RetomarSuite.resultCount(list.length,total,'livro','livros'));}
     foot.textContent=list.length+' de '+total+' exibidos · '+(salvamentoFalhou?'alterações não salvas — exporte o backup':'salvo no navegador');
     saveUI();
   }
@@ -2214,10 +2214,10 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     var h = '<span class="tagbar-lbl">Categoria</span>';
     h += cats.map(function(c){
       var on = fCats.indexOf(c) >= 0;
-      return '<button class="tag-chip'+(on?' on':'')+'" data-cat="'+esc(c)+'" aria-pressed="'+on+'">'
+      return '<button class="tag-chip suite-list-chip'+(on?' on':'')+'" data-cat="'+esc(c)+'" aria-pressed="'+on+'">'
         + '<span class="tc-dot" style="background:'+catColor(c)+'"></span>'+esc(c)+'</button>';
     }).join('');
-    if(fCats.length) h += '<button class="tagbar-clear" data-tagclear="1">limpar</button>';
+    if(fCats.length) h += '<button class="tagbar-clear suite-list-reset" data-tagclear="1">Limpar categorias</button>';
     if(tagbar._last!==h){var a=document.activeElement,c=a&&tagbar.contains(a)?a.getAttribute('data-cat'):null;tagbar.innerHTML=h;tagbar._last=h;if(c)tagbar.querySelectorAll('[data-cat]').forEach(function(el){if(el.getAttribute('data-cat')===c)el.focus({preventScroll:true});});}
   }
 
@@ -2388,17 +2388,17 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
         +'</div>'
       +'</div>'
       +'<div class="toolbar" id="toolbar">'
-        +'<div class="search"><span style="display:inline-flex;opacity:.5">'+svg(IC.search,15)+'</span>'
-          +'<input id="q" aria-label="Buscar" placeholder="Buscar por título, autor, gênero ou edição…">'
-          +'<button class="clear-x" id="clearx" aria-label="Limpar busca" style="display:none">'+svg(IC.x,13)+'</button></div>'
-        +'<select class="tool-select compact" id="fauthor" title="Filtrar por autor" aria-label="Filtrar por autor"><option value="">Todos os autores</option></select>'
+        +'<div class="search suite-list-search" role="search"><span style="display:inline-flex;opacity:.5">'+svg(IC.search,15)+'</span>'
+          +'<input id="q" type="search" aria-label="Buscar livros" autocomplete="off" placeholder="Buscar por título, autor, gênero ou edição…">'
+          +'<button type="button" class="clear-x suite-list-clear-button" id="clearx" aria-label="Limpar busca" style="display:none">'+svg(IC.x,13)+'</button></div>'
+        +'<select class="tool-select compact suite-list-control" id="fauthor" title="Filtrar por autor" aria-label="Filtrar por autor"><option value="">Todos os autores</option></select>'
         +'<div class="tool-right">'
           +'<button class="btn-wine" id="add">'+svg(IC.plus,15)+' Adicionar livro</button>'
         +'</div>'
         +'<input type="file" id="impfile" accept="application/json,.json" style="display:none">'
       +'</div>'
       +'<div class="tagbar" id="tagbar"></div>'
-      +'<div id="activefilters" class="activefilters" hidden><span id="filtercount" aria-live="polite"></span><button id="clearfilters" class="clear-all">'+svg(IC.x,12)+' Limpar filtros</button></div>'
+      +'<div id="activefilters" class="activefilters suite-list-summary" hidden><span id="filtercount" role="status" aria-live="polite"></span><button type="button" id="clearfilters" class="clear-all suite-list-reset">'+svg(IC.x,12)+' Limpar filtros</button></div>'
       +'<div id="storagewarning" class="storagewarning" role="status" hidden><span id="storagewarningtext"></span><button class="btn-ghost sm" id="exportwarning">Exportar</button><button class="btn-ghost sm" id="exportoriginal" hidden>Baixar original</button></div>'
       +'<div id="toast" class="toast" role="status" hidden><span id="toastmsg"></span><button type="button" id="undodel" class="btn-ghost sm" hidden>Desfazer</button></div>'
       +'<div class="storagewarning" id="updateavailable" hidden><span>Nova versão disponível.</span><button id="reloadversion" class="btn-ghost sm">Atualizar</button></div>'
@@ -2426,7 +2426,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     });
     clearX.addEventListener('click', function(){
       if(searchTimer){ clearTimeout(searchTimer); searchTimer=null; }
-      query=''; searchInput.value=''; applySearch();
+      query=''; searchInput.value=''; applySearch(); searchInput.focus({preventScroll:true});
     });
     fAuthorSel.addEventListener('change', function(){ fAuthor=fAuthorSel.value; renderTable(); });
     vswitch.addEventListener('click', function(e){
@@ -2440,7 +2440,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     temaBtn.addEventListener('click', alternarTema);
     tagbar.addEventListener('click', function(e){
       var lc=e.target.closest('[data-tagclear]');
-      if(lc){ fCats=[]; renderStats(); renderTable(); return; }
+      if(lc){ fCats=[]; renderStats(); renderTable(); (tagbar.querySelector('[data-cat]')||fAuthorSel).focus({preventScroll:true}); return; }
       var c=e.target.closest('[data-cat]'); if(!c) return;
       var val=c.getAttribute('data-cat'); var j=fCats.indexOf(val);
       if(j>=0) fCats.splice(j,1); else fCats.push(val);
@@ -2449,7 +2449,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     // Importar, exportar e instalar ficam dentro de Configurações.
     importFile.addEventListener('change', function(){ if(importFile.files && importFile.files[0]){ doImport(importFile.files[0]); importFile.value=''; } });
     document.getElementById('add').addEventListener('click', function(){ openModal(null); });
-    document.getElementById('clearfilters').addEventListener('click',clearFilters);
+    document.getElementById('clearfilters').addEventListener('click',function(){clearFilters();fAuthorSel.focus({preventScroll:true});});
     document.getElementById('reloadversion').addEventListener('click',function(){if(salvamentoFalhou){alert('Exporte um backup antes de atualizar.');return;}if(modalOpen()||document.getElementById('cfgoverlay')||editProgId!==null){alert('Finalize a edição antes de atualizar.');return;}location.reload();});
     document.getElementById('exportwarning').addEventListener('click',doExport);
     document.getElementById('exportoriginal').addEventListener('click',function(){var a=document.createElement('a'),url=URL.createObjectURL(new Blob([rawLocal||''],{type:'application/json'}));a.href=url;a.download='estante-original-'+stamp()+'.json';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);});
@@ -2474,7 +2474,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       if(act==='togglefilter'){ e.stopPropagation(); var c=el.getAttribute('data-col'), val=el.getAttribute('data-val'); var arr=(c==='status')?fStatus:fCats; var j=arr.indexOf(val); if(j>=0) arr.splice(j,1); else arr.push(val); renderStats(); renderTable(); return; }
       if(act==='clearcol'){ e.stopPropagation(); var c2=el.getAttribute('data-col'); if(c2==='status') fStatus=[]; else fCats=[]; renderStats(); renderTable(); return; }
       if(act==='clearauthor'){ e.stopPropagation(); fAuthor=''; fAuthorSel.value=''; renderTable(); return; }
-      if(act==='clearall'){ clearFilters(); return; }
+      if(act==='clearall'){ clearFilters(); fAuthorSel.focus({preventScroll:true}); return; }
       if(act==='notes'){var bn=findBook(id);if(bn)abrirNotas(bn);return;}
       if(act==='newbook'){openModal(null);return;}
       if(act==='importbackup'){importFile.click();return;}

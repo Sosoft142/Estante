@@ -1,4 +1,4 @@
-/* Suite Retomar — versão 1.4.0. Composição compartilhada; cores locais por variáveis. */
+/* Suite Retomar — versão 1.5.0. Composição compartilhada; cores locais por variáveis. */
 .app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:0 0 8px;padding:0 4px}
 .app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .app-shortcuts a:active{background:rgba(125,135,145,.22)}
@@ -395,3 +395,80 @@ html[data-suite-components] .suite-sync details>summary {
   box-sizing:border-box;min-height:42px;padding-block:8px;cursor:pointer;
 }
 html[data-suite-components] .suite-sync .suite-recovery>summary {min-height:44px}
+
+/* Etapa 5 — listas: alvos de toque, busca, filtros e estados vazios.
+   A adesão é explícita, sem interferir nos controles de edição nem nas tabelas. */
+html[data-suite-components] :is(.suite-list-search,.suite-list-control) {
+  box-sizing:border-box;min-width:0;max-width:100%;min-height:44px;
+  border-radius:var(--suite-control-radius,12px);
+}
+html[data-suite-components] .suite-list-search {
+  display:flex;align-items:center;gap:8px;height:auto;padding-inline:10px 3px;
+}
+html[data-suite-components] .suite-list-search input {
+  min-width:0;width:0;flex:1 1 0;min-height:42px;padding-block:6px;
+  background:transparent;border:0;box-shadow:none;outline:0;
+}
+html[data-suite-components] .suite-list-search:focus-within {
+  border-color:var(--suite-focus);box-shadow:0 0 0 2px var(--suite-focus-wash);
+}
+html[data-suite-components] .suite-list-search input::-webkit-search-cancel-button {display:none}
+html[data-suite-components] .suite-list-clear-button {
+  display:grid;place-items:center;flex:none;box-sizing:border-box;
+  width:40px;min-width:40px;height:40px;padding:0;border:0;background:transparent;
+  border-radius:9px;color:var(--suite-focus);cursor:pointer;
+}
+html[data-suite-components] .suite-list-clear-button[hidden],
+html[data-suite-components] .suite-list-summary[hidden] {display:none!important}
+html[data-suite-components] .suite-list-summary {
+  display:flex;align-items:center;justify-content:space-between;gap:6px 10px;
+  flex-wrap:wrap;min-width:0;max-width:100%;box-sizing:border-box;
+  padding:6px 9px;border:1px solid var(--suite-rule);border-radius:10px;
+  background:var(--suite-focus-wash);font-size:13px;line-height:1.4;
+  font-variant-numeric:tabular-nums;
+}
+html[data-suite-components] :is(.suite-list-reset,.suite-list-chip) {
+  box-sizing:border-box;min-height:36px;max-width:100%;line-height:1.35;
+  white-space:normal;overflow-wrap:anywhere;touch-action:manipulation;
+}
+html[data-suite-components] .suite-list-chip[aria-pressed=true] {
+  border-color:var(--suite-focus);box-shadow:inset 0 0 0 1px var(--suite-focus);
+}
+html[data-suite-components] .suite-list-empty {
+  text-align:center;overflow-wrap:anywhere;line-height:1.5;
+  padding:24px 14px;
+}
+html[data-suite-components] .suite-list-empty .suite-list-reset {margin-top:12px}
+html[data-suite-components] :is(.suite-list-reset,.suite-list-chip,.suite-list-clear-button,.suite-list-control):focus-visible {
+  outline:2px solid var(--suite-focus);outline-offset:2px;
+}
+@media(pointer:coarse) {
+  html[data-suite-components] :is(.suite-list-reset,.suite-list-chip) {min-height:44px}
+  html[data-suite-components] .suite-list-clear-button {width:44px;min-width:44px;height:44px}
+  html[data-suite-components] .suite-list-search {min-height:46px}
+}
+@media(max-width:650px) {
+  html[data-suite-components] .suite-list-search input {font-size:16px}
+}
+/* As barras conservam suas diferenças de composição e paleta. */
+html[data-suite-components="leituras"] #reading-filter-summary {max-width:1080px;margin:10px auto 0}
+html[data-suite-components="leituras"] .toolbar .search {min-width:0}
+html[data-suite-components="concursos"] .contest-toolbar {
+  border-radius:var(--suite-control-radius,12px);margin-bottom:8px;
+}
+html[data-suite-components="concursos"] .contest-toolbar .suite-list-search {
+  padding:0;box-shadow:none;min-height:44px;
+}
+html[data-suite-components="concursos"] .contest-toolbar .suite-list-search input {padding-inline:0}
+html[data-suite-components="concursos"] #contest-summary {margin-bottom:12px}
+html[data-suite-components="concursos"] #contest-count {
+  position:static;width:auto;height:auto;padding:0;margin:0;border:0;
+  overflow:visible;clip:auto;clip-path:none;white-space:normal;
+}
+html[data-suite-components="concursos"] #cc-list .suite-list-empty {grid-column:1/-1}
+html[data-suite-components="silhuetta"] .history-controls {gap:8px 12px}
+html[data-suite-components="silhuetta"] .history-filter-status {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  min-width:0;
+}
+html[data-suite-components="silhuetta"] .history-filter-status .history-summary {flex:1 1 auto}
