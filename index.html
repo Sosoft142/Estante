@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Minha estante · V0.26 -->
-<html lang="pt-BR">
+<html data-suite-back="estante" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -868,6 +868,9 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
 .shelf-header-tools{position:absolute;top:0;right:0;z-index:1}
 @media(max-width:350px){.topbar .hero-line{padding-right:86px}}
 </style>
+<link rel="stylesheet" href="./suite-ui.css">
+<script src="./suite-sync.js"></script>
+<script src="./suite-ui.js"></script>
 </head>
 <body>
 <template id="app-shortcuts-template">
@@ -1021,52 +1024,7 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
   }
 
 /* Instalação PWA — ação única em Configurações; sem alterar dados ou preferências. */
-function createInstallPanel(headingTag){
-  var pending=null, phase='waiting', epoch=0;
-  var display=window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null;
-  var installed=function(){return !!((display&&display.matches)||navigator.standalone===true);};
-  var download='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 7v7m-3-3 3 3 3-3m-4 6h2"/></svg>';
-  function state(){
-    if(installed())return {label:'Aplicativo instalado',status:'Você está usando o aplicativo instalado.',disabled:true};
-    if(phase==='prompting')return {label:'Aguardando confirmação…',status:'Confirme ou cancele a instalação na janela do navegador.',disabled:true};
-    if(pending)return {label:'Instalar aplicativo',status:'Instale para acessar diretamente pelo seu dispositivo.'};
-    if(phase==='requested')return {label:'Como instalar',status:'Instalação solicitada. Aguarde o ícone aparecer na lista de aplicativos.'};
-    if(phase==='dismissed')return {label:'Como instalar',status:'Instalação cancelada. Você pode consultar as instruções ou tentar novamente quando o navegador permitir.'};
-    if(phase==='error')return {label:'Como instalar',status:'Não foi possível iniciar a instalação. Consulte as instruções ou tente novamente.'};
-    return {label:'Como instalar',status:'Instale pelo menu do navegador. Consulte as instruções abaixo.'};
-  }
-  function guide(){
-    var ua=navigator.userAgent||'', ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    if(ios)return '<strong>iPhone ou iPad</strong><ol><li>Abra esta página no Safari.</li><li>Toque em Compartilhar.</li><li>Escolha Adicionar à Tela de Início e confirme.</li></ol>';
-    if(/Android/i.test(ua))return '<strong>Android</strong><ol><li>Abra esta página no navegador do aparelho, como o Chrome.</li><li>No menu de três pontos, escolha Instalar app ou Adicionar à tela inicial.</li><li>Confirme a instalação.</li></ol>';
-    return '<strong>Computador</strong><ol><li>Abra a página em um navegador compatível, como Chrome ou Edge.</li><li>Procure o ícone de instalação na barra de endereço ou a opção de instalar no menu do navegador.</li><li>Confirme a instalação.</li></ol>';
-  }
-  function html(){
-    var s=state(), tag=headingTag==='h2'?'h2':'h3';
-    return '<section id="pwa-install-panel" class="pwa-install" aria-labelledby="pwa-install-title"'+(installed()?' hidden':'')+'><'+tag+' id="pwa-install-title">Aplicativo</'+tag+'><p class="pwa-install-status" id="pwa-install-status" role="status" aria-live="polite">'+s.status+'</p><button type="button" class="pwa-install-action" data-pwa-install aria-describedby="pwa-install-status"'+(s.disabled?' disabled':'')+(!pending&&phase!=='prompting'?' aria-controls="pwa-install-guide" aria-expanded="false"':'')+'>'+download+'<span>'+s.label+'</span></button><div class="pwa-install-guide" id="pwa-install-guide" hidden>'+guide()+'<p>Se a opção não aparecer, abra o endereço fora do navegador interno de outro aplicativo. Os dados locais não são alterados por este botão.</p></div></section>';
-  }
-  function refresh(){
-    var panel=document.getElementById('pwa-install-panel');if(!panel)return;
-    var s=state(),b=panel.querySelector('[data-pwa-install]'),g=panel.querySelector('.pwa-install-guide');
-    panel.hidden=installed();panel.querySelector('.pwa-install-status').textContent=s.status;
-    b.disabled=!!s.disabled;b.querySelector('span').textContent=s.label;
-    if(pending||phase==='prompting'){g.hidden=true;b.removeAttribute('aria-expanded');b.removeAttribute('aria-controls');}
-    else{b.setAttribute('aria-controls','pwa-install-guide');b.setAttribute('aria-expanded',String(!g.hidden));}
-  }
-  async function activate(button){
-    if(installed()||phase==='prompting')return;
-    if(!pending){var g=button.closest('.pwa-install').querySelector('.pwa-install-guide');g.hidden=!g.hidden;button.setAttribute('aria-expanded',String(!g.hidden));return;}
-    var request=pending, mark=epoch;pending=null;phase='prompting';refresh();
-    try{await request.prompt();var choice=await request.userChoice;if(mark===epoch&&phase==='prompting')phase=choice&&choice.outcome==='accepted'?'requested':'dismissed';}
-    catch(error){if(mark===epoch&&phase==='prompting')phase='error';}
-    refresh();
-  }
-  window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();if(installed())return;epoch++;pending=event;phase='ready';refresh();});
-  window.addEventListener('appinstalled',function(){epoch++;pending=null;phase='requested';refresh();});
-  if(display){if(display.addEventListener)display.addEventListener('change',refresh);else if(display.addListener)display.addListener(refresh);}
-  document.addEventListener('click',function(event){var b=event.target.closest&&event.target.closest('[data-pwa-install]');if(b){event.preventDefault();activate(b);}},true);
-  return {html:html,refresh:refresh};
-}
+function createInstallPanel(headingTag){return globalThis.RetomarSuite.createInstallPanel(headingTag);}
   var installPanel;
 
   // ======================= sincronizacao por GitHub Gist =======================
@@ -1175,16 +1133,16 @@ function createInstallPanel(headingTag){
     downloadJson(backupPayload(),'backup-antes-da-substituicao-'+stamp()+'.json');
   }
 
-  function chamarGist(caminho, opcoes){
+  function chamarGistRaw(caminho, opcoes, token){
     opcoes = opcoes || {};
     var cab = { 'Accept': 'application/vnd.github+json' };
-    var t = lerToken();
+    var t = token;
     if(t) cab['Authorization'] = 'token ' + t;
     if(opcoes.body) cab['Content-Type'] = 'application/json';
     return fetch(API + caminho, {
       method: opcoes.method || 'GET',
       headers: cab,
-      body: opcoes.body || undefined
+      body: opcoes.body ? (typeof opcoes.body==='string'?opcoes.body:JSON.stringify(opcoes.body)) : undefined
     }).then(function(r){
       if(r.status === 401 || r.status === 403){
         var e = new Error('token recusado pelo GitHub'); e.auth = true; throw e;
@@ -1194,6 +1152,18 @@ function createInstallPanel(headingTag){
     });
   }
 
+  var transporteProtegido;
+  function transporte(){return transporteProtegido||(transporteProtegido=globalThis.RetomarSuite.createProtectedTransport({legacyFile:ARQ_GIST,raw:chamarGistRaw,getToken:lerToken,validate:function(p){validarRemoto(p);return true}}));}
+  function chamarGist(caminho,opcoes){return transporte().request(caminho,opcoes||{});}
+  function protegerSincronizacao(){
+    if(sincOcupado||sincEstado!=='ok'||mudouLocal()||!lerGistId()||!podeSincronizar()){notificar('Sincronize e confirme a cópia antes de proteger.');return;}
+    if(!confirm('Criar uma cópia criptografada separada? Atualize todos os aparelhos e reconecte os que continuam na cópia antiga. O Gist antigo será preservado; use o mesmo token para abrir a cópia protegida.'))return;
+    var id=lerGistId(),token=lerToken(),marca=dataUpdatedAt; sincOcupado=true;definirEstado('enviando','preparando cópia protegida');
+    transporte().migrate(id,marca,function(){return id===lerGistId()&&token===lerToken()&&marca===dataUpdatedAt&&checarLoja()&&!salvamentoFalhou;}).then(function(result){
+      gravarGistId(result.id);gravarSincronizado(marca);definirEstado('ok','cópia criptografada conferida');notificar('Cópia protegida conferida. O Gist antigo permanece guardado.');
+    }).catch(erroSinc).then(finalizarSinc);
+  }
+
   function baixarRemoto(){
     var id = lerGistId();
     if(!id) return Promise.resolve(null);
@@ -1201,7 +1171,8 @@ function createInstallPanel(headingTag){
       var arq = g && g.files && g.files[ARQ_GIST];
       if(!arq) throw Error('Gist vinculado não contém o acervo');
       if(arq.truncated && arq.raw_url){
-        return fetch(arq.raw_url).then(function(r){ if(!r.ok) throw new Error('raw ' + r.status); return r.json(); }).then(validarRemoto);
+        var rawUrl=new URL(arq.raw_url);if(rawUrl.protocol!=='https:'||rawUrl.hostname!=='gist.githubusercontent.com')throw Error('endereço remoto inválido');
+        return fetch(rawUrl.href,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('raw ' + r.status); return r.json(); }).then(validarRemoto);
       }
       return validarRemoto(JSON.parse(arq.content));
     });
@@ -1235,7 +1206,7 @@ function createInstallPanel(headingTag){
       if(!Array.isArray(lista)) return '';
       var achados = lista.filter(function(g){ return g && g.files && g.files[ARQ_GIST]; });
       if(!achados.length) return '';
-      achados.sort(function(a,b){ return (a.created_at||'') < (b.created_at||'') ? -1 : 1; });
+      achados.sort(function(a,b){ var ap=!!a.files[transporte().protectedFile],bp=!!b.files[transporte().protectedFile];return ap!==bp?(ap?-1:1):(a.created_at||'').localeCompare(b.created_at||''); });
       return achados[0].id || '';
     });
   }
@@ -1391,6 +1362,7 @@ function createInstallPanel(headingTag){
     if(cx) cx.style.display = (sincEstado === 'conflito') ? '' : 'none';
     var info=document.getElementById('sincversoes');
     if(info) info.textContent='Local: '+resumoVersao({d:books,updatedAt:dataUpdatedAt})+' | Nuvem: '+resumoVersao(versaoConflito);
+    var secure=document.getElementById('sincproteger');if(secure){var protectedNow=transporteProtegido&&transporteProtegido.isProtectedId(lerGistId());secure.disabled=!!protectedNow||sincOcupado||sincEstado!=='ok'||mudouLocal();secure.textContent=protectedNow?'Cópia protegida':'Proteger cópia antiga';}
     ['sincsalvar','sincenviar','sincbaixar','sincmeu','sincnuvem','sincesquecer','bkrestaurar'].forEach(function(id){var el=document.getElementById(id);if(el)el.disabled=sincOcupado;});
   }
 
@@ -1433,6 +1405,10 @@ function createInstallPanel(headingTag){
       +   '<button class="btn-ghost sm" id="sincbaixar">Receber</button>'
       + '</div>'
       + '<div class="sinc-sep"></div>'
+      + '<h3 class="sinc-sub">Proteção da cópia na nuvem</h3>'
+      + '<p class="dica">Novas conexões usam criptografia AES-GCM. A cópia antiga só é migrada após confirmação; o token original é necessário para abrir a cópia protegida.</p>'
+      + '<button type="button" class="btn-ghost sm" id="sincproteger">Proteger cópia antiga</button>'
+      + '<div class="sinc-sep"></div>'
       + '<h3 class="sinc-sub">Backup manual</h3>'
       + '<p class="dica">Exportação e importação diretas do estado. Funciona sem token e sem conexão.</p>'
       + '<div class="sinc-acoes">'
@@ -1463,6 +1439,7 @@ function createInstallPanel(headingTag){
       if(!lerToken()){ alert('Insira um token do GitHub com escopo gist.'); return; }
       sincronizarAoAbrir();
     });
+    document.getElementById('sincproteger').addEventListener('click',protegerSincronizacao);
     document.getElementById('sincenviar').addEventListener('click', function(){ enviar(false); });
     document.getElementById('sincbaixar').addEventListener('click', function(){ trazer(null, false); });
     document.getElementById('sincmeu').addEventListener('click', function(){
@@ -1712,10 +1689,10 @@ function createInstallPanel(headingTag){
       + '</div>'
 
       + '<div class="sinc-sep"></div>'
-      + '<h3 class="settings-group-title">Dados e backup</h3>'
+      + '<h3 class="settings-group-title">Dados e sincronização</h3>'
       + '<p class="dica">Backup do acervo em arquivo JSON.</p>'
       + '<div class="sinc-acoes">'
-      +   '<button type="button" class="btn-ghost sm" id="cfgImp">'+svg(IC.up,14)+' Importar</button>'
+      +   '<button type="button" class="btn-ghost sm" id="cfgSync">Gerenciar conexão</button><button type="button" class="btn-ghost sm" id="cfgImp">'+svg(IC.up,14)+' Importar</button>'
       +   '<button type="button" class="btn-ghost sm" id="cfgExp">'+svg(IC.down,14)+' Exportar</button>'
       +   '<button type="button" class="btn-ghost sm" id="cfgRecovery" hidden>Última cópia de segurança</button>'
       + '</div>'
@@ -1726,6 +1703,7 @@ function createInstallPanel(headingTag){
       + '</div></div>';
     app.appendChild(ov);
     focarModal(ov);
+    ov.querySelector('#cfgSync').addEventListener('click',function(){cancelarConfig(acentoSalvo,ocultoSalvo);abrirSinc();});
     ov.addEventListener('mousedown', function(e){ if(e.target === ov) cancelarConfig(acentoSalvo, ocultoSalvo); });
     ov.addEventListener('click', function(e){ e.stopPropagation(); });
 
@@ -1779,7 +1757,7 @@ function createInstallPanel(headingTag){
   }
 
 
-  var APP_VERSAO    = '0.27';
+  var APP_VERSAO    = '0.28';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
