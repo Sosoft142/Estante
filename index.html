@@ -1663,7 +1663,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       + installPanel.html()
 
       + '<p class="settings-save-note">As mudanças aparecem na prévia. Salve para mantê-las.</p>'
-      + '<h3 class="settings-group-title">Aparência</h3>'
+      + '<section class="suite-appearance" aria-labelledby="suite-appearance-title"><h3 class="settings-group-title" id="suite-appearance-title">Aparência</h3>'
       + '<p class="settings-field-label">Cor de destaque</p>'
       + '<p class="dica">Define a cor de destaque da interface e do ícone. A cor da barra do navegador permanece fixa.</p>'
       + '<div class="cfg-cores" id="cfgcores">'
@@ -1676,6 +1676,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
           }).join('')
       + '</div>'
 
+      + '</section>'
       + '<div class="sinc-sep"></div>'
       + '<h3 class="settings-group-title">Seções exibidas</h3>'
       + '<p class="dica">Controla a visibilidade das seções na interface. Não afeta os dados: livros e marcações permanecem inalterados.</p>'
@@ -1757,7 +1758,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.29';
+  var APP_VERSAO    = '0.30';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';

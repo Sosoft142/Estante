@@ -20,6 +20,7 @@ try{
   await context.route('**/*',route=>route.request().url().startsWith(origin)||route.request().url().startsWith('data:')?route.continue():route.abort());
   const page=await context.newPage();page.on('dialog',d=>d.dismiss());
   await page.goto(origin,{waitUntil:'domcontentloaded'});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'página com rolagem lateral');
   const cloud=page.locator('.retomar-sync-trigger'),gear=page.locator('.retomar-settings-trigger');
   await cloud.waitFor({state:'visible'});await gear.waitFor({state:'visible'});
   await page.waitForFunction(()=>document.querySelector('.retomar-sync-trigger')?.getAttribute('aria-label')?.includes('Abrir sincronização.'));
@@ -74,6 +75,21 @@ try{
   console.log('PASS: '+width+'px, ícone, cor, dimensão, posição e painel');
   await page.goBack();await dialog.waitFor({state:'hidden'});
   await gear.click();await page.locator('.suite-settings').waitFor({state:'visible'});
+  // Etapa 3: aparência na janela/página real, sem modificar configurações.
+  const appearance=page.locator('.suite-appearance');
+  await appearance.waitFor({state:'visible'});
+  assert.equal(await appearance.evaluate(e=>getComputedStyle(e).borderTopLeftRadius),'16px');
+  const choices=appearance.locator('.cfg-cor');
+  assert.ok(await choices.count()>0,'controles de aparência ausentes');
+  for(const choice of await choices.all()){
+   const b=await choice.boundingBox();
+   assert.ok(b&&b.x>=-1&&b.x+b.width<=width+1,'opção de aparência fora da tela');
+   assert.ok(b.height>=43.5,'opção de aparência pequena demais');
+  }
+  await appearance.scrollIntoViewIfNeeded();
+  await page.screenshot({path:'qa/sync-header-output/appearance-'+width+'.png',animations:'disabled'});
+  console.log('PASS: '+width+'px, grupo de aparência e opções');
+
   await page.goBack();await page.locator('.suite-settings').waitFor({state:'hidden'});
   await page.locator('#add').click();
   const editor=page.locator('#overlay .modal');
@@ -93,6 +109,12 @@ try{
   assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=width+1);
   await item.click();
   await menu.waitFor({state:'hidden'});
+  assert.equal(await page.locator('.shelf').evaluate(e=>getComputedStyle(e).overflowY),'visible');
+  if(width<=900)assert.equal(await row.evaluate(e=>getComputedStyle(e).borderTopLeftRadius),'13px');
+  else assert.equal(await page.locator('.table-wrap').evaluate(e=>getComputedStyle(e).borderTopLeftRadius),'16px');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'catálogo com rolagem lateral');
+  await page.screenshot({path:'qa/sync-header-output/catalog-'+width+'.png',animations:'disabled'});
+
   // O novo aviso não usa alert e não interpreta texto como HTML.
   await page.evaluate(()=>RetomarSuite.notify('Teste <texto>'));
   const notification=page.locator('#suite-notification');

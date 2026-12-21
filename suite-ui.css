@@ -1,4 +1,4 @@
-/* Suite Retomar — versão 1.1.0. Composição compartilhada; cores locais por variáveis. */
+/* Suite Retomar — versão 1.2.0. Composição compartilhada; cores locais por variáveis. */
 .app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:0 0 8px;padding:0 4px}
 .app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .app-shortcuts a:active{background:rgba(125,135,145,.22)}
@@ -248,3 +248,122 @@ html[data-suite-components] .suite-toast {
 }
 
 html[data-suite-components="estante"] .toast,html[data-suite-components="leituras"] .toast{bottom:calc(26px + env(safe-area-inset-bottom,0px))}
+
+/* Etapa 3 — hierarquia e superfícies. O Retomar continua com seu CSS nativo.
+   Não substitui fundos, estados de leitura, prazos ou paletas personalizadas. */
+@media screen {
+  html[data-suite-components] {
+    --suite-panel-radius:16px;
+    --suite-row-radius:13px;
+    --suite-section-gap:14px;
+    --suite-list-gap:8px;
+    --suite-panel-shadow:0 5px 17px -12px color-mix(in srgb,var(--suite-focus) 40%,#223144);
+  }
+  html[data-suite-components] .app.dark {
+    --suite-panel-shadow:0 5px 17px -12px #0009;
+  }
+  html[data-suite-components] :is(.suite-appearance,#eds-cor,.appearance-settings) {
+    border:1px solid var(--suite-rule);
+    border-radius:var(--suite-panel-radius);
+    min-width:0;
+  }
+  html[data-suite-components] .suite-appearance {
+    padding:14px;
+    margin-block:var(--suite-section-gap);
+    background:var(--card);
+  }
+  html[data-suite-components] .suite-appearance .settings-group-title {
+    font-size:16px;line-height:1.35;margin:0 0 12px;padding:0;border:0;
+  }
+  html[data-suite-components] .suite-appearance > .field:last-child {margin-bottom:0}
+  html[data-suite-components] :is(.cfg-cores,.acentos,.cor-grade) {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));
+    gap:var(--suite-list-gap);
+  }
+  html[data-suite-components] :is(.cfg-cor,.acento,.cor-op) {
+    border-radius:var(--suite-control-radius);min-height:44px;
+    min-width:0;line-height:1.35;white-space:normal;overflow-wrap:anywhere;
+  }
+  html[data-suite-components] :is(.cfg-cor,.acento,.cor-op):focus-visible {
+    outline:2px solid var(--suite-focus);outline-offset:2px;
+  }
+  html[data-suite-components] :is(.cfg-cor,.acento,.cor-op) > span:first-child {flex-shrink:0}
+  html[data-suite-components] :is(.empty,.wempty,.pn-empty,.empty-state) {
+    line-height:1.5;overflow-wrap:anywhere;
+  }
+  html[data-suite-components] .empty {padding:32px 18px}
+  html[data-suite-components] .empty-big {font-size:20px;line-height:1.3}
+  html[data-suite-components] .empty p:not(.empty-big) {line-height:1.5}
+
+  /* Estante: estante de livros sem rolagem interna; a tabela permanece tabela
+     no desktop e cada livro permanece um cartão independente no celular. */
+  html[data-suite-components="estante"] .app {
+    --radius-panel:var(--suite-panel-radius);
+    --shadow-card:var(--suite-panel-shadow);
+  }
+  html[data-suite-components="estante"] :is(.stats,.readbar) {margin-top:var(--suite-section-gap)}
+  html[data-suite-components="estante"] .stats {gap:var(--suite-list-gap)}
+  html[data-suite-components="estante"] .stat {border-radius:var(--suite-control-radius)}
+  html[data-suite-components="estante"] .shelf {max-height:none;overflow:visible}
+  html[data-suite-components="estante"] .title-txt {line-height:1.35}
+  html[data-suite-components="estante"] .hero h1,
+  html[data-suite-components="leituras"] .hero h1 {line-height:1.2;overflow-wrap:anywhere}
+  html[data-suite-components="estante"] .sub,
+  html[data-suite-components="leituras"] .sub {line-height:1.5}
+  @media(max-width:900px) {
+    html[data-suite-components="estante"] tbody tr:not(.group-row) {
+      border-radius:var(--suite-row-radius);margin-bottom:var(--suite-list-gap);
+    }
+  }
+
+  /* Leituras: preservar as faixas de atraso/referência, inclusive seus
+     contornos opcionais; apenas a superfície externa ganha o padrão comum. */
+  html[data-suite-components="leituras"] :is(.table-wrap:not(.so-convite),.wgroup:not(.past),.fpanel,.tcc-hero,.bemvindo) {
+    border-radius:var(--suite-panel-radius);
+    box-shadow:var(--suite-panel-shadow);
+  }
+  html[data-suite-components="leituras"] .wgroup {margin-bottom:var(--suite-section-gap)}
+  html[data-suite-components="leituras"] .wstats {gap:var(--suite-list-gap)}
+  html[data-suite-components="leituras"] :is(.wstat,.tcard.com-anel,.witem.com-anel) {border-radius:var(--suite-row-radius)}
+  html[data-suite-components="leituras"] :is(.wname,.tcc-hero h2,.bemvindo h2) {line-height:1.35;overflow-wrap:anywhere}
+  html[data-suite-components="leituras"] .tcards>.tcard:first-child {border-start-start-radius:var(--suite-row-radius);border-start-end-radius:var(--suite-row-radius)}
+  html[data-suite-components="leituras"] .tcards>.tcard:last-child {border-end-start-radius:var(--suite-row-radius);border-end-end-radius:var(--suite-row-radius)}
+
+  /* Concursos: preservar as cores editoriais de cada concurso/área. */
+  html[data-suite-components="concursos"] :is(.card,.acc,.ed-sec,.hero) {
+    border-radius:var(--suite-panel-radius);
+  }
+  html[data-suite-components="concursos"] :is(.card,.acc,.hero) {
+    box-shadow:var(--suite-panel-shadow);
+  }
+  html[data-suite-components="concursos"] :is(.pn-stat,.fc-card,.fc-deck,.pn-empty) {
+    border-radius:var(--suite-row-radius);
+  }
+  html[data-suite-components="concursos"] .cc-main h4 {
+    font-size:clamp(1.1rem,1.35vw,1.25rem);line-height:1.35;font-weight:650;
+  }
+  html[data-suite-components="concursos"] .list-heading {margin-bottom:var(--suite-section-gap)}
+  html[data-suite-components="concursos"] #eds-cor .ed-h {min-height:48px;font-size:16px}
+  html[data-suite-components="concursos"] #eds-cor .ed-b {padding:14px}
+
+  /* Silhuetta: manter a anatomia, os gráficos, a densidade do início
+     e a combinação de fontes própria. */
+  html[data-suite-components="silhuetta"] .page-title {
+    font-size:clamp(27px,2.7vw,34px);line-height:1.25;
+  }
+  html[data-suite-components="silhuetta"] .page-head {margin-bottom:var(--suite-section-gap)}
+  html[data-suite-components="silhuetta"] .card {
+    border-radius:var(--suite-panel-radius);box-shadow:var(--suite-panel-shadow);
+  }
+  html[data-suite-components="silhuetta"] :is(.card h2,.card h3,.overview-heading h2) {line-height:1.35}
+  html[data-suite-components="silhuetta"] :is(.metric-tile,.empty-state) {border-radius:var(--suite-row-radius)}
+  html[data-suite-components="silhuetta"] .settings-stack {gap:var(--suite-section-gap)}
+  html[data-suite-components="silhuetta"] .appearance-grid {gap:var(--suite-section-gap)}
+  html[data-suite-components="silhuetta"] .history-item {line-height:1.45}
+  @media(max-width:650px) {
+    html[data-suite-components] .suite-appearance {padding:12px}
+    html[data-suite-components] .empty {padding:28px 14px}
+    html[data-suite-components="estante"] :is(.stats,.readbar) {margin-top:12px}
+    html[data-suite-components="silhuetta"] .dashboard-home.has-records>.page-head .page-title {font-size:25px}
+  }
+}
