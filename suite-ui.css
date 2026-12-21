@@ -1,4 +1,4 @@
-/* Suite Retomar — versão 1.3.0. Composição compartilhada; cores locais por variáveis. */
+/* Suite Retomar — versão 1.4.0. Composição compartilhada; cores locais por variáveis. */
 .app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:0 0 8px;padding:0 4px}
 .app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .app-shortcuts a:active{background:rgba(125,135,145,.22)}
@@ -385,3 +385,13 @@ html[data-suite-components="leituras"] .suite-sync .hint2{font-size:13px;line-he
 html[data-suite-components="leituras"] .suite-sync details.abnt{margin:12px 0;padding:10px 12px;border:1px solid var(--suite-rule);border-radius:12px}
 html[data-suite-components="leituras"] .suite-sync details.abnt summary{cursor:pointer;font-size:13px;font-weight:600;line-height:1.5}
 @media(max-width:850px){html[data-suite-components="silhuetta"] .suite-toast,html[data-suite-components="concursos"] .suite-toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}
+
+/* Etapa 4 — foco e navegação por teclado. A interação com mouse e toque
+   conserva as cores, densidade e disposição locais. */
+html[data-suite-components] :is([role="dialog"],.suite-settings) :is(summary,a[href],button,[role="radio"],[role="tab"]):focus-visible {
+  outline:2px solid var(--suite-focus);outline-offset:2px;
+}
+html[data-suite-components] .suite-sync details>summary {
+  box-sizing:border-box;min-height:42px;padding-block:8px;cursor:pointer;
+}
+html[data-suite-components] .suite-sync .suite-recovery>summary {min-height:44px}

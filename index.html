@@ -1336,11 +1336,12 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
 
   function fecharSinc(){
     var o = document.getElementById('sincoverlay');
+    if(!globalThis.RetomarSuite.confirmCredentialDiscard(o))return false;
     if(o && o.parentNode){ o.parentNode.removeChild(o); restaurarFoco(); }
   }
 
   function abrirSinc(){
-    fecharSinc();
+    if(fecharSinc()===false)return;
     var temToken = !!lerToken();
     var ov = document.createElement('div');
     ov.className = 'overlay'; ov.id = 'sincoverlay';
@@ -1357,15 +1358,15 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       +     '<button class="btn-ghost sm" id="sincnuvem">Usar versão remota</button>'
       +   '</div>'
       + '</div>'
-      + '<div class="field"><label>Token do GitHub (escopo <b>gist</b>)</label>'
+      + '<div class="field"><label for="sinctoken">Token do GitHub (escopo <b>gist</b>)</label>'
       +   '<input id="sinctoken" type="password" autocomplete="off" placeholder="'
       +   (temToken ? 'token armazenado neste dispositivo' : 'inserir token') + '">'
       +   '<span class="dica">Apenas o token é necessário. O Gist correspondente é localizado pelo token '
       +   '(ou criado, como Gist secreto, na primeira execução); utilize o mesmo token em cada dispositivo. '
       +   'O token é armazenado somente neste navegador e não é incluído no backup nem no Gist.</span></div>'
       + RetomarSuite.recoveryField('sincoriginal')
-      + '<button type="button" class="foot-link" id="sincavtoggle" aria-expanded="'+(lerGistId()?'true':'false')+'">Avançado: definir um Gist específico</button>'
-      + '<div class="field" id="sincavancado" style="display:'+(lerGistId()?'':'none')+'"><label>ID do Gist (opcional)</label>'
+      + '<button type="button" class="foot-link" id="sincavtoggle" aria-controls="sincavancado" aria-expanded="'+(lerGistId()?'true':'false')+'">Avançado: definir um Gist específico</button>'
+      + '<div class="field" id="sincavancado" style="display:'+(lerGistId()?'':'none')+'"><label for="sincgist">ID do Gist (opcional)</label>'
       +   '<input id="sincgist" value="'+esc(lerGistId())+'" placeholder="vazio: localizar ou criar automaticamente">'
       +   '<span class="dica">Opcional. Preencher apenas para vincular um Gist específico.</span></div>'
       + '<div class="sinc-acoes">'
@@ -1400,13 +1401,14 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     });
     document.getElementById('sincsalvar').addEventListener('click', function(){
       var t = document.getElementById('sinctoken').value.trim();
+      if(!t&&!lerToken()){alert('Insira um token do GitHub com escopo gist.');return;}
       var g = document.getElementById('sincgist').value.trim();
       if((t && t!==lerToken()) || g!==lerGistId()){gravarSincronizado(''); versaoConflito=null;}
       if(t && t!==lerToken() && g===lerGistId())g='';
       var original=document.getElementById('sincoriginal').value.trim();
       if(original)cloudKey.set(original);else if(t&&t!==lerToken())cloudKey.clear();
       document.getElementById('sincoriginal').value='';
-      if(t) gravarToken(t);
+      if(t){gravarToken(t);document.getElementById('sinctoken').value='';}
       gravarGistId(g);
       if(!lerToken()){ alert('Insira um token do GitHub com escopo gist.'); return; }
       sincronizarAoAbrir();
@@ -1730,7 +1732,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.31';
+  var APP_VERSAO    = '0.32';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -2253,19 +2255,13 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   var focoAnterior = null;
   function focarModal(overlay){
     focoAnterior = document.activeElement;
-    overlay.addEventListener('keydown', function(e){
-      if(e.key !== 'Tab') return;
-      var f = overlay.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');
-      f = Array.prototype.filter.call(f, function(el){ return el.offsetParent !== null; });
-      if(!f.length) return;
-      var first=f[0], last=f[f.length-1], a=document.activeElement;
-      if(e.shiftKey && (a===first || !overlay.contains(a))){ e.preventDefault(); last.focus(); }
-      else if(!e.shiftKey && (a===last || !overlay.contains(a))){ e.preventDefault(); first.focus(); }
-    });
-    var alvo = overlay.querySelector('input:not([type=hidden]),select,textarea,button');
-    if(alvo) try{ alvo.focus(); }catch(e){}
+    var dialog=overlay.querySelector('[role="dialog"]')||overlay;
+    globalThis.RetomarSuite.labelDialog(dialog);
+    overlay.addEventListener('keydown',function(e){globalThis.RetomarSuite.trapDialogTab(e,dialog);});
+    var alvo=globalThis.RetomarSuite.tabStops(dialog)[0];
+    if(alvo)try{alvo.focus({preventScroll:true});}catch(e){}
   }
-  function restaurarFoco(){ if(focoAnterior && focoAnterior.focus){ try{ focoAnterior.focus(); }catch(e){} } focoAnterior=null; }
+  function restaurarFoco(){if(focoAnterior)globalThis.RetomarSuite.restoreUIFocus(focoAnterior);focoAnterior=null;}
   function openModal(existing){
     closeModal();
     var b = existing || {title:'',author:'',year:'',category:'',genre:'',status:'nao_lido',edition:'',pages:'',pagesRead:'',notes:''};

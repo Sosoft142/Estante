@@ -1,4 +1,4 @@
-/* Suite Retomar — interface 1.3.0 */
+/* Suite Retomar — interface 1.4.0 */
 (function(root){
 function createInstallPanel(headingTag){
   var pending=null, phase='waiting', epoch=0;
@@ -55,7 +55,61 @@ function createRecoveryKey(namespace){
  function set(value,remember=true){memory=String(value||'').trim();try{if(memory&&remember)localStorage.setItem(key,memory);else localStorage.removeItem(key)}catch{}}
  return {get,set,clear:()=>set('')};
 }
-root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recoveryField,createRecoveryKey});
+/* Contrato de teclado e foco inspirado no gerenciamento do Retomar.
+   Não cria entradas no histórico nem fecha formulários por conta própria. */
+function visibleControl(el){
+ if(!el?.isConnected||el.matches(':disabled')||el.closest('[hidden],[inert],[aria-hidden="true"]')||!el.getClientRects().length)return false;
+ if(['hidden','collapse'].includes(getComputedStyle(el).visibility))return false;
+ // Um <details> recolhido continua tendo caixa em alguns navegadores.
+ for(let d=el.closest('details:not([open])');d;d=d.parentElement?.closest('details:not([open])')){
+  const summary=Array.from(d.children).find(x=>x.tagName==='SUMMARY');
+  if(!summary?.contains(el))return false;
+ }
+ return true;
+}
+function tabStops(dialog){
+ if(!dialog)return [];
+ const items=[...dialog.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex],[contenteditable="true"]')].filter(el=>el.tabIndex>=0&&el.type!=='hidden'&&visibleControl(el));
+ return items.filter(el=>{
+  if(el.type!=='radio'||!el.name)return true;
+  const group=items.filter(x=>x.type==='radio'&&x.name===el.name&&x.form===el.form);
+  return el===(group.find(x=>x.checked)||group[0]);
+ }).sort((a,b)=>(a.tabIndex||Infinity)-(b.tabIndex||Infinity)||0);
+}
+function trapDialogTab(event,dialog){
+ if(event.key!=='Tab'||event.defaultPrevented||!dialog)return false;
+ const items=tabStops(dialog),first=items[0],last=items.at(-1),active=document.activeElement;
+ if(!first){event.preventDefault();return true;}
+ if(!items.includes(active)||event.shiftKey&&active===first||!event.shiftKey&&active===last){
+  event.preventDefault();(event.shiftKey?last:first).focus();return true;
+ }
+ return false;
+}
+let dialogSequence=0;
+function labelDialog(dialog){
+ if(!dialog||dialog.getAttribute('aria-label')||dialog.getAttribute('aria-labelledby'))return;
+ const heading=dialog.querySelector('.modal-head h2,.modal-h h3,.sync-header h2,h2,h3');
+ if(!heading)return;
+ if(!heading.id)heading.id='suite-dialog-title-'+(++dialogSequence);
+ dialog.setAttribute('aria-labelledby',heading.id);
+}
+function restoreUIFocus(previous,root=document){
+ if(!previous)return false;
+ let target=visibleControl(previous)?previous:null;
+ if(!target&&previous.id){const candidate=root.getElementById(previous.id);if(visibleControl(candidate))target=candidate;}
+ if(!target&&(previous.dataset?.action||previous.dataset?.act)){
+  const keys=['action','act','id','field','page','view','metric','direction','section'];
+  target=[...root.querySelectorAll('[data-action],[data-act]')].find(el=>visibleControl(el)&&keys.every(k=>el.dataset[k]===previous.dataset[k]));
+ }
+ if(!target)return false;
+ target.focus({preventScroll:true});return true;
+}
+// O rascunho de segredo não é transferido para o histórico, data-* ou HTML.
+function hasCredentialDraft(root){
+ return !!root&&[...root.querySelectorAll('input[type="password"]:not([disabled])')].some(el=>!el.closest('[hidden],[inert]')&&el.value.trim());
+}
+function confirmCredentialDiscard(root){return !hasCredentialDraft(root)||confirm('Descartar o token ou a chave ainda não utilizados?');}
+root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recoveryField,createRecoveryKey,tabStops,trapDialogTab,labelDialog,restoreUIFocus,hasCredentialDraft,confirmCredentialDiscard});
 })(globalThis);
 
 /* Estado visual é sempre derivado do indicador real; não altera a sincronização. */
@@ -116,7 +170,8 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recove
    const dirty=o===active&&dirtyBase!==values(o),isBook=o.id==='overlay'&&document.documentElement.dataset.suiteBack==='estante';
    // Estante já tem confirmação específica no fechamento de livro.
    const autoSaved=document.documentElement.dataset.suiteBack==='leituras'&&!!o.querySelector('.settings-dialog');
-   if(dirty&&!isBook&&!autoSaved&&!confirm('Descartar as alterações não salvas?')){history.pushState({...history.state,[key]:session},'');fromBack=false;return}
+   const credentialDraft=root.RetomarSuite.hasCredentialDraft(o);
+   if(dirty&&!isBook&&!autoSaved&&!credentialDraft&&!confirm('Descartar as alterações não salvas?')){history.pushState({...history.state,[key]:session},'');fromBack=false;return}
    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
    queueMicrotask(()=>{fromBack=false;const remain=top();if(remain){history.pushState({...history.state,[key]:session},'');active=remain}else{active=null;dirtyBase=null}});
   });

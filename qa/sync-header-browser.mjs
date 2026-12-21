@@ -51,12 +51,47 @@ try{
   const dialog=page.locator("#sincoverlay");
   await dialog.waitFor({state:'visible'});
   await dialog.locator('.suite-sync-status').waitFor({state:'visible'});
+  await page.waitForFunction(()=>{const d=document.querySelector('.suite-sync[role="dialog"]');return d?.contains(document.activeElement)&&document.activeElement.tagName!=='INPUT';});
+  const accessibleName=await page.locator('.suite-sync[role="dialog"]').evaluate(e=>e.getAttribute('aria-label')||document.getElementById(e.getAttribute('aria-labelledby'))?.textContent);
+  assert.ok(accessibleName&&/sincroniza/i.test(accessibleName),'diálogo sem nome acessível');
+
   const recovery=dialog.locator('.suite-recovery').filter({hasText:'Recuperar com outro token'});
   assert.equal(await recovery.count(),1);
   assert.equal(await recovery.evaluate(e=>e.open),false);
-  await recovery.locator('summary').click();
-  await recovery.locator('input[type=password]').waitFor({state:'visible'});
-  await recovery.locator('summary').click();
+  const recoverySummary=recovery.locator('summary'),original=recovery.locator('input[type=password]');
+  const dialogElement=page.locator('.suite-sync[role="dialog"]');
+  assert.ok(await recoverySummary.evaluate(e=>RetomarSuite.tabStops(e.closest('[role="dialog"]')).includes(e)),'resumo deve receber Tab');
+  assert.equal(await original.evaluate(e=>RetomarSuite.tabStops(e.closest('[role="dialog"]')).includes(e)),false,'campo recolhido não deve receber foco');
+  await recoverySummary.focus();await page.keyboard.press('Enter');
+  await original.waitFor({state:'visible'});
+  await page.keyboard.press('Tab');
+  assert.ok(await original.evaluate(e=>document.activeElement===e),'Tab deve alcançar a chave ao abrir detalhes');
+  await recoverySummary.focus();await page.keyboard.press('Enter');
+  assert.equal(await recovery.evaluate(e=>e.open),false);
+  // Real Tab and reverse Tab must stay inside the open dialog.
+  await dialogElement.evaluate(e=>RetomarSuite.tabStops(e).at(-1).focus());
+  await page.keyboard.press('Tab');
+  assert.ok(await dialogElement.evaluate(e=>document.activeElement===RetomarSuite.tabStops(e)[0]),'Tab saiu da janela');
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await dialogElement.evaluate(e=>document.activeElement===RetomarSuite.tabStops(e).at(-1)),'Shift+Tab saiu da janela');
+  if(width===768){
+   await recoverySummary.click();await original.fill('fixture-unsent-original-key');await recoverySummary.click();
+   const beforeDialogs=dialogs.length;
+   await page.keyboard.press('Escape');
+   await page.waitForFunction(()=>!!document.querySelector('.suite-sync[role="dialog"]')?.getClientRects().length);
+   assert.equal(dialogs.length,beforeDialogs+1,'Escape precisa confirmar descarte da chave');
+   assert.equal(await original.inputValue(),'fixture-unsent-original-key');
+   const backPrompt=page.waitForEvent('dialog');
+   await page.evaluate(()=>history.back());await backPrompt;
+   await page.waitForFunction(()=>history.state&&!!document.querySelector('.suite-sync[role="dialog"]')?.getClientRects().length);
+   await page.waitForTimeout(100);
+   assert.equal(dialogs.length,beforeDialogs+2,'Voltar precisa confirmar descarte da chave');
+   assert.equal(await original.inputValue(),'fixture-unsent-original-key');
+   assert.ok(!(await page.evaluate(()=>JSON.stringify(history.state))).includes('fixture-unsent-original-key'));
+   await recoverySummary.click();await original.fill('');await recoverySummary.click();
+   dialogs.length=beforeDialogs;
+  }
+  console.log('PASS: '+width+'px, nome acessível e navegação por teclado');
 
   assert.ok(await dialog.getByText(/sincroniza|token|github/i).count()>0,'painel errado');
   // Etapa 2: geometria/foco no painel real, sem inserir credenciais nem alterar dados.
@@ -81,6 +116,7 @@ try{
   await page.screenshot({path:'qa/sync-header-output/'+width+'.png',fullPage:false});
   console.log('PASS: '+width+'px, ícone, cor, dimensão, posição e painel');
   await page.goBack();await dialog.waitFor({state:'hidden'});
+  assert.ok(await cloud.evaluate(e=>document.activeElement===e),'foco não voltou ao controle de sincronização');
   await gear.click();await page.locator('.suite-settings').waitFor({state:'visible'});
   const install=page.locator('.pwa-install-action:visible');
   if(await install.count()){
