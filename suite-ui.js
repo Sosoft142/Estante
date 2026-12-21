@@ -1,4 +1,4 @@
-/* Suite Retomar — interface 1.4.0 */
+/* Suite Retomar — interface 1.5.0 */
 (function(root){
 function createInstallPanel(headingTag){
   var pending=null, phase='waiting', epoch=0;
@@ -199,4 +199,12 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recove
   timer=setTimeout(()=>{region.hidden=true;region.textContent='';},6000);
  }
  root.RetomarSuite=Object.assign(root.RetomarSuite||{},{notify});
+})(globalThis);
+
+/* Contagem e normalização para pesquisas locais; nunca alteram o conjunto salvo. */
+(function(root){
+ function normalizeSearch(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim()}
+ function resultCount(shown,total,singular,plural){return shown+' de '+total+' '+(total===1?singular:plural)}
+ function setResultCount(element,text){if(element&&element.textContent!==text)element.textContent=text}
+ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{normalizeSearch,resultCount,setResultCount});
 })(globalThis);
