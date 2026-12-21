@@ -572,14 +572,6 @@ thead th[aria-sort="ascending"],thead th[aria-sort="descending"]{color:var(--pri
 
 </style>
 <style>
-.app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:4px 0 8px;padding:0}
-.app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.app-shortcuts a:active{background:rgba(125,135,145,.22)}
-.app-shortcuts a[href$="/Retomar/"] img{background:#fff}
-.app-shortcuts{margin-inline:auto;width:min(100%,1080px)}
-.app-shortcuts img{display:block;-webkit-user-drag:none;width:32px;height:32px;border-radius:8px;box-shadow:0 1px 3px #20314026}
-.app-shortcuts a:focus-visible{outline:2px solid currentColor;outline-offset:1px}
-@media(hover:hover){.app-shortcuts a:hover{background:rgba(130,130,130,.12)}}
 @media(max-width:700px){.app-shortcuts{justify-content:center}}
 
 /* V0.22 — acabamento visual. Nenhuma regra de acervo ou sincronização alterada. */
@@ -846,23 +838,6 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
   .c-actions .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px}
 }
 
-/* Cabeçalho de sincronização — padrão Retomar. */
-.retomar-header-tools{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:none}
-.retomar-header-tools>button{appearance:none;display:grid;place-items:center;box-sizing:border-box;position:relative;overflow:visible;width:44px;min-width:44px;height:44px;min-height:44px;padding:10px;border:0;border-radius:10px;background:transparent!important;box-shadow:none!important;cursor:pointer;flex:none;line-height:1}
-.retomar-header-tools>button>.ui-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible;flex:none}
-.retomar-header-tools>button:focus-visible{outline:2px solid var(--primary,var(--accent,#067f79));outline-offset:2px}
-.retomar-header-tools>.retomar-settings-trigger{color:var(--ink-soft,var(--muted,#607381))}
-.retomar-header-tools>.retomar-settings-trigger:is(:hover,:focus-visible){color:var(--primary,var(--accent,#067f79))}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=local],.retomar-header-tools>.retomar-sync-trigger[data-sync-state=pending]{color:#7a747d}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=confirmed],.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]{color:#009b59}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=error]{color:#b04852}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=confirmed]>.ui-icon,.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]>.ui-icon{filter:drop-shadow(0 0 2px #00b96866) drop-shadow(0 0 4px #00b96833);stroke-width:1.7}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]>.ui-icon{animation:retomar-cloud-glow 1.4s ease-in-out infinite}
-@keyframes retomar-cloud-glow{0%,100%{opacity:1;filter:drop-shadow(0 0 2px #00b96866) drop-shadow(0 0 4px #00b96833)}50%{opacity:.5;filter:drop-shadow(0 0 1px #00b96833) drop-shadow(0 0 2px #00b9681a)}}
-:root[data-motion=off] .retomar-sync-trigger>.ui-icon{animation:none!important}
-@media(prefers-reduced-motion:reduce){.retomar-sync-trigger>.ui-icon{animation:none!important}}
-@media(max-width:650px){.retomar-header-tools{gap:2px}.retomar-header-tools>button{padding:11px}.retomar-header-tools>button>.ui-icon{width:21px;height:21px}}
-@media(max-width:350px){.retomar-header-tools{gap:0}.retomar-header-tools>button{width:40px;min-width:40px;padding:10px}}
 .topbar .hero-line{padding-right:98px;min-height:44px}
 .topbar .hero-line>div{min-width:0;overflow-wrap:anywhere}
 .shelf-header-tools{position:absolute;top:0;right:0;z-index:1}
@@ -1033,6 +1008,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   // nao entra no backup exportado nem no conteudo enviado ao Gist.
 
   var TOKEN_KEY = 'minha-estante:token';
+  var cloudKey=RetomarSuite.createRecoveryKey('minha-estante');
   var GIST_KEY  = 'minha-estante:gist';
   var SINC_KEY  = 'minha-estante:sincronizado';   // updatedAt da ultima sincronia boa
   var ARQ_GIST  = 'minha-estante.json';
@@ -1153,7 +1129,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
   var transporteProtegido;
-  function transporte(){return transporteProtegido||(transporteProtegido=globalThis.RetomarSuite.createProtectedTransport({legacyFile:ARQ_GIST,raw:chamarGistRaw,getToken:lerToken,validate:function(p){validarRemoto(p);return true}}));}
+  function transporte(){return transporteProtegido||(transporteProtegido=globalThis.RetomarSuite.createProtectedTransport({legacyFile:ARQ_GIST,raw:chamarGistRaw,getToken:lerToken,getSecret:function(){return cloudKey.get()||lerToken()},validate:function(p){validarRemoto(p);return true}}));}
   function chamarGist(caminho,opcoes){return transporte().request(caminho,opcoes||{});}
   function protegerSincronizacao(){
     if(sincOcupado||sincEstado!=='ok'||mudouLocal()||!lerGistId()||!podeSincronizar()){notificar('Sincronize e confirme a cópia antes de proteger.');return;}
@@ -1200,16 +1176,8 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   // Procura, entre os Gists do usuario, um que JA seja desta estante (tem o
   // arquivo minha-estante.json). Assim os dois aparelhos com o mesmo token caem
   // no MESMO Gist, em vez de cada um criar o seu e divergirem.
-  // Escolhe o mais antigo (created_at) para ser estavel se houver duplicados.
-  function acharGistExistente(){
-    return chamarGist('/gists?per_page=100').then(function(lista){
-      if(!Array.isArray(lista)) return '';
-      var achados = lista.filter(function(g){ return g && g.files && g.files[ARQ_GIST]; });
-      if(!achados.length) return '';
-      achados.sort(function(a,b){ var ap=!!a.files[transporte().protectedFile],bp=!!b.files[transporte().protectedFile];return ap!==bp?(ap?-1:1):(a.created_at||'').localeCompare(b.created_at||''); });
-      return achados[0].id || '';
-    });
-  }
+  // Confere todas as páginas antes de selecionar uma cópia.
+  function acharGistExistente(){return transporte().findExisting();}
   // Garante um id de Gist antes de baixar/enviar: se ainda nao ha um guardado,
   // tenta adotar o que ja existe na conta (pelo token) antes de criar outro.
   function garantirGist(){
@@ -1395,6 +1363,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       +   '<span class="dica">Apenas o token é necessário. O Gist correspondente é localizado pelo token '
       +   '(ou criado, como Gist secreto, na primeira execução); utilize o mesmo token em cada dispositivo. '
       +   'O token é armazenado somente neste navegador e não é incluído no backup nem no Gist.</span></div>'
+      + RetomarSuite.recoveryField('sincoriginal')
       + '<button type="button" class="foot-link" id="sincavtoggle" aria-expanded="'+(lerGistId()?'true':'false')+'">Avançado: definir um Gist específico</button>'
       + '<div class="field" id="sincavancado" style="display:'+(lerGistId()?'':'none')+'"><label>ID do Gist (opcional)</label>'
       +   '<input id="sincgist" value="'+esc(lerGistId())+'" placeholder="vazio: localizar ou criar automaticamente">'
@@ -1434,6 +1403,9 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       var g = document.getElementById('sincgist').value.trim();
       if((t && t!==lerToken()) || g!==lerGistId()){gravarSincronizado(''); versaoConflito=null;}
       if(t && t!==lerToken() && g===lerGistId())g='';
+      var original=document.getElementById('sincoriginal').value.trim();
+      if(original)cloudKey.set(original);else if(t&&t!==lerToken())cloudKey.clear();
+      document.getElementById('sincoriginal').value='';
       if(t) gravarToken(t);
       gravarGistId(g);
       if(!lerToken()){ alert('Insira um token do GitHub com escopo gist.'); return; }
@@ -1452,7 +1424,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     });
     document.getElementById('sincesquecer').addEventListener('click', function(){
       if(!confirm('Remover o token deste dispositivo? Os livros permanecem armazenados localmente.')) return;
-      if(envioAgendado){clearTimeout(envioAgendado);envioAgendado=null;} gravarToken(''); definirEstado('desligado'); alert('Token removido deste dispositivo.');
+      if(envioAgendado){clearTimeout(envioAgendado);envioAgendado=null;} gravarToken(''); cloudKey.clear(); definirEstado('desligado'); alert('Token removido deste dispositivo.');
     });
     document.getElementById('bkcopiar').addEventListener('click', copiarBackup);
     document.getElementById('bkrestaurar').addEventListener('click', restaurarBackup);
@@ -1758,7 +1730,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.30';
+  var APP_VERSAO    = '0.31';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';

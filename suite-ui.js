@@ -1,4 +1,4 @@
-/* Suite Retomar — instalação 1.0.0 */
+/* Suite Retomar — interface 1.3.0 */
 (function(root){
 function createInstallPanel(headingTag){
   var pending=null, phase='waiting', epoch=0;
@@ -46,7 +46,16 @@ function createInstallPanel(headingTag){
   document.addEventListener('click',function(event){var b=event.target.closest&&event.target.closest('[data-pwa-install]');if(b){event.preventDefault();activate(b);}},true);
   return {html:html,refresh:refresh};
 }
-root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel});
+function recoveryField(id){
+ return '<details class="suite-recovery"><summary>Recuperar com outro token</summary><p>Se trocou o token do GitHub, informe acima o novo token e abaixo a chave original que protege a cópia (mesmo expirada). A chave não é enviada ao GitHub nem incluída no backup. Se perdeu a chave original, use uma cópia local.</p><div class="field"><label for="'+id+'">Chave original da cópia (opcional)</label><input id="'+id+'" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div></details>';
+}
+function createRecoveryKey(namespace){
+ const key=namespace+':suite-original-key';let memory='';
+ function get(){if(memory)return memory;try{return localStorage.getItem(key)||''}catch{return ''}}
+ function set(value,remember=true){memory=String(value||'').trim();try{if(memory&&remember)localStorage.setItem(key,memory);else localStorage.removeItem(key)}catch{}}
+ return {get,set,clear:()=>set('')};
+}
+root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recoveryField,createRecoveryKey});
 })(globalThis);
 
 /* Estado visual é sempre derivado do indicador real; não altera a sincronização. */
@@ -73,6 +82,13 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel});
    }
    if(banner.dataset.syncState!==state)banner.dataset.syncState=state;
    const strong=banner.querySelector('strong');if(strong.textContent!==(labels[state]||labels.pending))strong.textContent=labels[state]||labels.pending;
+   // Keep genuine details, but avoid announcing a second equivalent status.
+   const detail=d.querySelector('.sync-state,.sinc-estado');
+   if(detail){
+    const clean=detail.textContent.trim();
+    const duplicate=clean===strong.textContent||({local:['Sincronização desativada','Não conectado'],confirmed:['Sincronizado','Nuvem atualizada e verificada','Nuvem verificada neste aparelho'],pending:['Sincronização pendente','Envio pendente'],syncing:['Enviando…','Recebendo…','Sincronizando'],error:['Erro','Sincronização não confirmada']}[state]||[]).includes(clean);
+    if(detail.hidden!==duplicate)detail.hidden=duplicate;
+   }
    // O detalhe e as ações próprias não são substituídos; só o estado resumido é comum.
    const primary=d.querySelector('#sincsalvar,#syncMainButton,[data-syncon],[data-syncpush],button[onclick="syncConectar()"],button[onclick="syncEnviar(false)"]');
    if(primary)primary.classList.add('suite-sync-primary');
@@ -99,14 +115,16 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel});
    fromBack=true;
    const dirty=o===active&&dirtyBase!==values(o),isBook=o.id==='overlay'&&document.documentElement.dataset.suiteBack==='estante';
    // Estante já tem confirmação específica no fechamento de livro.
-   if(dirty&&!isBook&&!confirm('Descartar as alterações não salvas?')){history.pushState({...history.state,[key]:session},'');fromBack=false;return}
+   const autoSaved=document.documentElement.dataset.suiteBack==='leituras'&&!!o.querySelector('.settings-dialog');
+   if(dirty&&!isBook&&!autoSaved&&!confirm('Descartar as alterações não salvas?')){history.pushState({...history.state,[key]:session},'');fromBack=false;return}
    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
    queueMicrotask(()=>{fromBack=false;const remain=top();if(remain){history.pushState({...history.state,[key]:session},'');active=remain}else{active=null;dirtyBase=null}});
   });
   new MutationObserver(reconcile).observe(document.body,{childList:true,subtree:true});
   reconcile();
  }
- function start(){let queued=false;const schedule=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;decorate()})};new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sync-state','hidden']});decorate();browserBack()}
+ function start(){let queued=false;const schedule=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;decorate()})};new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['data-sync-state','hidden']});decorate();browserBack()}
+ if(typeof document==='undefined')return;
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })(globalThis);
 
