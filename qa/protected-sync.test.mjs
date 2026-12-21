@@ -48,3 +48,36 @@ test('legacy remains compatible; a concurrent remote change blocks upload',async
  assert.equal(writes.length,0);assert.equal(JSON.parse(map.get('old').files[file].content).updatedAt,'remote');
  await t.request('/gists/old');await t.request('/gists/old',{method:'PATCH',body:{files:{[file]:{content:JSON.stringify(payload('local'))}}}});assert.ok(map.get('old').files[file]);assert.ok(!map.get('old').files[encrypted]);
 });
+
+test('discovers protected backup on a later page before selecting a legacy copy',async()=>{
+ const legacy={id:'old',files:{[file]:{}}},protectedCopy={id:'protected',files:{[encrypted]:{}}};
+ const fillers=Array.from({length:99},(_,i)=>({id:'other'+i,files:{}}));let pages=[];
+ const t=createProtectedTransport({legacyFile:file,getToken:()=>token,raw:async(path,opts,auth)=>{
+  assert.equal(auth,token);pages.push(path);return path.endsWith('page=1')?[legacy,...fillers]:[protectedCopy];
+ }});
+ assert.equal(await t.findExisting(),'protected');assert.equal(pages.length,2);
+ const ambiguous=createProtectedTransport({legacyFile:file,getToken:()=>token,raw:async()=>[protectedCopy,{...protectedCopy,id:'another'}]});
+ await assert.rejects(ambiguous.findExisting(),/mais de uma/);
+ const incomplete=createProtectedTransport({legacyFile:file,getToken:()=>token,raw:async()=>null});
+ await assert.rejects(incomplete.findExisting(),/todas|todos/);
+});
+test('renewed access token decrypts and verifies with the original key; wrong key cannot write',async()=>{
+ const original=token,active='fixture-renewed-auth-token',p=payload(),id='existing';
+ let secret=original,writes=0;
+ const gist={id,updated_at:'a',files:{[encrypted]:{content:await sealBackup(p,original,file)}}};
+ const t=createProtectedTransport({legacyFile:file,getToken:()=>active,getSecret:()=>secret,validate:p=>Array.isArray(p.data),raw:async(path,opts={},auth)=>{
+  assert.equal(auth,active);
+  if(opts.method==='PATCH'){writes++;gist.files=structuredClone(opts.body.files);gist.updated_at='b';}
+  else if(opts.method==='POST')throw Error('must not create during recovery');
+  return structuredClone(gist);
+ }});
+ const body={files:{[file]:{content:JSON.stringify(payload('b'))}}};
+ assert.deepEqual(JSON.parse((await t.request('/gists/'+id)).files[file].content),p);
+ secret='incorrect-original-key';
+ await assert.rejects(t.request('/gists/'+id,{method:'PATCH',body}),/token original/);
+ assert.equal(writes,0);
+ secret=original;
+ await assert.rejects(t.request('/gists',{method:'POST',body}),/Nenhuma cópia/);
+ await t.request('/gists/'+id,{method:'PATCH',body});
+ assert.equal(writes,1);assert.deepEqual(await unsealBackup(gist.files[encrypted].content,original,file),payload('b'));
+});

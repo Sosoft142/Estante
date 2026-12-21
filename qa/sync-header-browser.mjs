@@ -13,12 +13,12 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
+const browser=await chromium.launch({...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{channel:'chrome'}),headless:true,args:['--no-sandbox']});
 try{
  for(const width of [1440,768,360,320]){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'no-preference',serviceWorkers:'block'});
   await context.route('**/*',route=>route.request().url().startsWith(origin)||route.request().url().startsWith('data:')?route.continue():route.abort());
-  const page=await context.newPage();page.on('dialog',d=>d.dismiss());
+  const page=await context.newPage();const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss();});
   await page.goto(origin,{waitUntil:'domcontentloaded'});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'página com rolagem lateral');
   const cloud=page.locator('.retomar-sync-trigger'),gear=page.locator('.retomar-settings-trigger');
@@ -51,6 +51,13 @@ try{
   const dialog=page.locator("#sincoverlay");
   await dialog.waitFor({state:'visible'});
   await dialog.locator('.suite-sync-status').waitFor({state:'visible'});
+  const recovery=dialog.locator('.suite-recovery').filter({hasText:'Recuperar com outro token'});
+  assert.equal(await recovery.count(),1);
+  assert.equal(await recovery.evaluate(e=>e.open),false);
+  await recovery.locator('summary').click();
+  await recovery.locator('input[type=password]').waitFor({state:'visible'});
+  await recovery.locator('summary').click();
+
   assert.ok(await dialog.getByText(/sincroniza|token|github/i).count()>0,'painel errado');
   // Etapa 2: geometria/foco no painel real, sem inserir credenciais nem alterar dados.
   const panel=dialog.locator('.modal,.sync-dialog').first();
@@ -75,6 +82,12 @@ try{
   console.log('PASS: '+width+'px, ícone, cor, dimensão, posição e painel');
   await page.goBack();await dialog.waitFor({state:'hidden'});
   await gear.click();await page.locator('.suite-settings').waitFor({state:'visible'});
+  const install=page.locator('.pwa-install-action:visible');
+  if(await install.count()){
+   const shape=await install.evaluate(e=>({radius:getComputedStyle(e).borderRadius,min:getComputedStyle(e).minHeight}));
+   assert.equal(shape.radius,'9px');assert.equal(shape.min,'44px');
+  }
+
   // Etapa 3: aparência na janela/página real, sem modificar configurações.
   const appearance=page.locator('.suite-appearance');
   await appearance.waitFor({state:'visible'});
@@ -125,6 +138,20 @@ try{
   assert.equal(style.border,'13px');
   assert.ok(style.box.left>=0&&style.box.right<=width+1);
   await notification.screenshot({path:'qa/sync-header-output/notification-'+width+'.png'});
+  if(width===768){
+   await page.locator('#tema').click();
+   await gear.click();await page.locator('.suite-settings').waitFor({state:'visible'});
+   await page.screenshot({path:'qa/sync-header-output/dark-settings.png',animations:'disabled'});
+   await page.goBack();await page.locator('.suite-settings').waitFor({state:'hidden'});
+   await context.route('https://api.github.com/**',route=>route.fulfill({status:401,contentType:'application/json',body:'{"message":"fixture expired"}'}));
+   await cloud.click();await dialog.waitFor({state:'visible'});
+   await dialog.locator('#sinctoken').fill('fixture-expired-token-not-real');
+   await dialog.locator('#sincsalvar').click();
+   await page.waitForFunction(()=>document.querySelector('.retomar-sync-trigger')?.dataset.syncState==='error');
+   assert.equal(await cloud.getAttribute('aria-busy'),'false');
+   await dialog.locator('.suite-sync-status[data-sync-state=error]').waitFor({state:'visible'});
+   console.log('PASS: erro real de autenticação simulado, estado sincronizado com cabeçalho');
+  }
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r));}

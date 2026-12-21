@@ -1,4 +1,4 @@
-/* Suite Retomar — versão 1.2.0. Composição compartilhada; cores locais por variáveis. */
+/* Suite Retomar — versão 1.3.0. Composição compartilhada; cores locais por variáveis. */
 .app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:0 0 8px;padding:0 4px}
 .app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .app-shortcuts a:active{background:rgba(125,135,145,.22)}
@@ -367,3 +367,21 @@ html[data-suite-components="estante"] .toast,html[data-suite-components="leitura
     html[data-suite-components="silhuetta"] .dashboard-home.has-records>.page-head .page-title {font-size:25px}
   }
 }
+
+/* Etapa 3.1 — correções verificadas na auditoria. */
+.suite-sync :is(.sync-state,.sinc-estado)[hidden]{display:none!important}
+html[data-suite-components] .pwa-install .pwa-install-action{min-height:44px;border-radius:9px}
+html[data-suite-components] .suite-recovery{margin:10px 0 14px;border:1px solid var(--suite-rule);border-radius:12px;padding:10px 12px;color:inherit}
+html[data-suite-components] .suite-recovery summary{font-weight:600;font-size:13px;cursor:pointer;min-height:32px;line-height:1.5}
+html[data-suite-components] .suite-recovery p{font-size:13px;line-height:1.5;margin:8px 0 12px;overflow-wrap:anywhere}
+html[data-suite-components] .suite-recovery .field{margin-bottom:0}
+html[data-suite-components] .suite-recovery label{display:block}
+html[data-suite-components] .suite-recovery input{box-sizing:border-box;width:100%;min-width:0}
+html[data-suite-components="leituras"] nav.app-shortcuts{width:min(100%,1080px);margin-inline:auto}
+@media(max-width:700px){html[data-suite-components="leituras"] nav.app-shortcuts{justify-content:center}}
+html[data-suite-components="leituras"] .suite-appearance .acentos{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))}
+html[data-suite-components="leituras"] .settings-dialog .hint{color:var(--ink-soft);font-size:12px}
+html[data-suite-components="leituras"] .suite-sync .hint2{font-size:13px;line-height:1.5}
+html[data-suite-components="leituras"] .suite-sync details.abnt{margin:12px 0;padding:10px 12px;border:1px solid var(--suite-rule);border-radius:12px}
+html[data-suite-components="leituras"] .suite-sync details.abnt summary{cursor:pointer;font-size:13px;font-weight:600;line-height:1.5}
+@media(max-width:850px){html[data-suite-components="silhuetta"] .suite-toast,html[data-suite-components="concursos"] .suite-toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}

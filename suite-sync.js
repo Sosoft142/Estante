@@ -1,4 +1,4 @@
-/* Suite Retomar — transporte protegido 1.0.0.
+/* Suite Retomar — transporte protegido 1.1.0.
  * Compatibilidade: novas conexões usam um Gist cifrado separado. Os Gists
  * antigos mantêm nome e conteúdo até uma migração explícita e verificada.
  * Nunca remove Gists legados e nunca envia tokens no corpo de uma requisição. */
@@ -27,10 +27,10 @@ async function unseal(text,secret,appId){
  const e=JSON.parse(text);if(!e||e.format!==FORMAT||e.appId!==appId||e.algorithm!=='AES-GCM-256'||e.kdf!=='PBKDF2-SHA256'||e.iterations!==ITERATIONS)throw Error('Formato protegido incompatível com este aplicativo.');
  const salt=unb64(e.salt),iv=unb64(e.iv),cipher=unb64(e.ciphertext);
  if(salt.length!==16||iv.length!==12||cipher.length<16||cipher.length>MAX+16)throw Error('Envelope criptografado inválido.');
- let plain;try{const k=await key(secret,salt,e.iterations);plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(FORMAT+':'+appId)},k,cipher)}catch(e){throw Error('Não foi possível abrir a cópia protegida. Confira o token original. Nenhum dado foi substituído.')}
+ let plain;try{const k=await key(secret,salt,e.iterations);plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(FORMAT+':'+appId)},k,cipher)}catch(e){throw Error('Não foi possível abrir a cópia protegida. Confira a chave ou token original. Nenhum dado foi substituído.')}
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain));
 }
-function createProtectedTransport({legacyFile,raw,getToken,validate=()=>true,fetchRaw=(url)=>fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'})}){
+function createProtectedTransport({legacyFile,raw,getToken,getSecret=getToken,validate=()=>true,fetchRaw=(url)=>fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'})}){
  const protectedFile=legacyFile.replace(/\.json$/,'.enc.json'),views=new Map(),revisions=new Map();
  const isProtected=g=>!!g?.files?.[protectedFile];
  function remember(g,token){if(g?.id)views.set(g.id,{protected:isProtected(g),token})}
@@ -44,39 +44,56 @@ function createProtectedTransport({legacyFile,raw,getToken,validate=()=>true,fet
  }
  function fingerprint(g){const f=g?.files?.[isProtected(g)?protectedFile:legacyFile];return JSON.stringify([g?.updated_at,g?.history?.[0]?.version,f?.raw_url,f?.content,f?.size,f?.truncated]);}
  async function request(path,opts={}){
-  const token=getToken(),method=String(opts.method||'GET').toUpperCase(),id=/^\/gists\/([^/?]+)$/.exec(path)?.[1];
+  const token=getToken(),secret=getSecret()||token,method=String(opts.method||'GET').toUpperCase(),id=/^\/gists\/([^/?]+)$/.exec(path)?.[1];
   if(method==='GET'){
    const g=await raw(path,opts,token);
    if(Array.isArray(g)){g.forEach(x=>remember(x,token));return [...g.filter(isProtected),...g.filter(x=>!isProtected(x))].map(x=>virtual(x))}
-   if(id&&g){remember(g,token);revisions.set(id,{token,fingerprint:fingerprint(g)});if(isProtected(g))return virtual(g,await decode(g,token));if(g.files?.[legacyFile]?.truncated){const payload=await decode(g,token);return {...g,files:{...g.files,[legacyFile]:{...g.files[legacyFile],content:JSON.stringify(payload),truncated:false}}}}}
+   if(id&&g){remember(g,token);revisions.set(id,{token,fingerprint:fingerprint(g)});if(isProtected(g))return virtual(g,await decode(g,secret));if(g.files?.[legacyFile]?.truncated){const payload=await decode(g,secret);return {...g,files:{...g.files,[legacyFile]:{...g.files[legacyFile],content:JSON.stringify(payload),truncated:false}}}}}
    return g;
   }
   const body=typeof opts.body==='string'?JSON.parse(opts.body):opts.body;
   if(!body?.files?.[legacyFile]||!['POST','PATCH'].includes(method))return raw(path,opts,token);
   if(!token)throw Error('Conexão encerrada. Nenhum dado foi enviado.');
   const payload=check(JSON.parse(body.files[legacyFile].content));
+  if(method==='POST'&&secret!==token)throw Error('Nenhuma cópia protegida localizada para esta chave. Nenhuma cópia foi criada.');
   let protect=method==='POST',before=null;
   if(method==='PATCH'){
    before=await raw(path,{},token);const recorded=revisions.get(id);
    if(recorded&&recorded.token===token&&recorded.fingerprint!==fingerprint(before))throw Error('A nuvem mudou durante o envio. Confira a versão antes de sincronizar.');
-   await decode(before,token);protect=isProtected(before);
+   await decode(before,secret);protect=isProtected(before);
   }
   const output={...body,files:{...body.files}};
-  if(protect){delete output.files[legacyFile];output.files[protectedFile]={content:await seal(payload,token,legacyFile)}}
-  if(getToken()!==token)throw Error('A conexão mudou. Nenhum dado foi enviado.');
+  if(protect){delete output.files[legacyFile];output.files[protectedFile]={content:await seal(payload,secret,legacyFile)}}
+  if(getToken()!==token||(getSecret()||token)!==secret)throw Error('A conexão mudou. Nenhum dado foi enviado.');
   if(before){const fresh=await raw(path,{},token);if(fingerprint(fresh)!==fingerprint(before))throw Error('A nuvem mudou durante o preparo. Nenhum dado foi enviado.');}
-  if(getToken()!==token)throw Error('A conexão mudou. Nenhum dado foi enviado.');
+  if(getToken()!==token||(getSecret()||token)!==secret)throw Error('A conexão mudou. Nenhum dado foi enviado.');
   const result=await raw(path,{...opts,body:output},token),verifyId=result?.id||id;
   if(!verifyId)throw Error('Não foi possível confirmar a cópia.');
-  const verified=await raw('/gists/'+encodeURIComponent(verifyId),{},token),received=await decode(verified,token);
+  const verified=await raw('/gists/'+encodeURIComponent(verifyId),{},token),received=await decode(verified,secret);
   if(!same(payload,received))throw Error('A cópia relida não corresponde ao envio. Os dados locais foram preservados.');
   remember(verified,token);revisions.set(verifyId,{token,fingerprint:fingerprint(verified)});
   return virtual(verified,received);
  }
+ async function findExisting(readList=(path,token)=>raw(path,{},token)){
+  const token=getToken(), protectedIds=new Set(),legacyIds=new Set();
+  if(!token)throw Error('Conecte antes de localizar uma cópia.');
+  for(let page=1;page<=100;page++){
+   if(getToken()!==token)throw Error('A conexão mudou durante a busca.');
+   const list=await readList('/gists?per_page=100&page='+page,token);
+   if(!Array.isArray(list))throw Error('Não foi possível verificar todos os backups. Nenhuma cópia foi criada.');
+   for(const g of list){if(!g?.id)continue;if(isProtected(g))protectedIds.add(g.id);else if(g.files?.[legacyFile])legacyIds.add(g.id);}
+   if(list.length<100)break;
+   if(page===100)throw Error('Não foi possível verificar todos os backups. Nenhuma cópia foi criada.');
+  }
+  if(getToken()!==token)throw Error('A conexão mudou durante a busca.');
+  const ids=protectedIds.size?protectedIds:legacyIds;
+  if(ids.size>1)throw Error('Há mais de uma cópia deste aplicativo. Confira os Gists e use um backup local antes de reconectar. Nenhuma cópia foi alterada.');
+  return ids.values().next().value||'';
+ }
  async function migrate(id,expected,guard=()=>true){
-  const token=getToken();if(!token||!id)throw Error('Conecte e sincronize antes de proteger a cópia.');
-  const g=await raw('/gists/'+encodeURIComponent(id),{},token),payload=await decode(g,token);
-  if(payload.updatedAt!==expected||getToken()!==token||!guard())throw Error('Há mudanças pendentes. Sincronize e confira antes de migrar.');
+  const token=getToken(),secret=getSecret()||token;if(!token||!id)throw Error('Conecte e sincronize antes de proteger a cópia.');
+  const g=await raw('/gists/'+encodeURIComponent(id),{},token),payload=await decode(g,secret);
+  if(payload.updatedAt!==expected||getToken()!==token||(getSecret()||token)!==secret||!guard())throw Error('Há mudanças pendentes. Sincronize e confira antes de migrar.');
   if(isProtected(g)){remember(g,token);return {id:g.id,already:true}}
   // Procura cópia já protegida sem duplicar ou sobrescrever versões divergentes.
   const found=[];for(let page=1;page<=100;page++){
@@ -84,17 +101,17 @@ function createProtectedTransport({legacyFile,raw,getToken,validate=()=>true,fet
    found.push(...list.filter(isProtected));if(list.length<100)break;if(page===100)throw Error('Não foi possível verificar todas as cópias.');
   }
   if(found.length>1)throw Error('Há mais de uma cópia protegida. Confira os backups antes de escolher.');
-  if(found.length){const current=await raw('/gists/'+encodeURIComponent(found[0].id),{},token);const remote=await decode(current,token);
+  if(found.length){const current=await raw('/gists/'+encodeURIComponent(found[0].id),{},token);const remote=await decode(current,secret);
    if(!same(payload,remote))throw Error('Existe uma cópia protegida diferente. Exporte os dados locais e reconecte para conferir, sem substituir nenhuma cópia.');
-   if(getToken()!==token||!guard())throw Error('O aparelho mudou durante a migração. Nenhuma conexão foi substituída.');remember(current,token);return {id:current.id,already:true};
+   if(getToken()!==token||(getSecret()||token)!==secret||!guard())throw Error('O aparelho mudou durante a migração. Nenhuma conexão foi substituída.');remember(current,token);return {id:current.id,already:true};
   }
-  if(getToken()!==token||!guard())throw Error('O aparelho mudou durante a migração.');
+  if(getToken()!==token||(getSecret()||token)!==secret||!guard())throw Error('O aparelho mudou durante a migração.');
   const fresh=await raw('/gists/'+encodeURIComponent(id),{},token);if(fingerprint(fresh)!==fingerprint(g))throw Error('A versão antiga mudou durante a migração. Tente novamente.');
   const created=await request('/gists',{method:'POST',body:{public:false,description:(g.description||legacyFile)+' — cópia protegida',files:{[legacyFile]:{content:JSON.stringify(payload)}}}});
-  if(getToken()!==token||!guard())throw Error('A cópia protegida foi criada e preservada, mas a conexão local mudou. Reconecte para conferi-la.');
+  if(getToken()!==token||(getSecret()||token)!==secret||!guard())throw Error('A cópia protegida foi criada e preservada, mas a conexão local mudou. Reconecte para conferi-la.');
   return {id:created.id,already:false};
  }
- return {request,migrate,protectedFile,isProtectedId:id=>views.get(id)?.protected===true};
+ return {request,migrate,findExisting,protectedFile,isProtectedId:id=>views.get(id)?.protected===true};
 }
 root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createProtectedTransport,sealBackup:seal,unsealBackup:unseal});
 })(globalThis);
