@@ -91,7 +91,7 @@ html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-insta
   transition-duration:.18s;
   transition-timing-function:ease;
 }
-html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar):not(.sm,.btn-sm,.mini,.toast-action,.toast-btn,#undodel) {
+html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.pwa-install-action,.sync-primary,.btn-estudar):not(:where(.sm,.btn-sm,.mini,.toast-action,.toast-btn,#undodel)) {
   min-height:var(--suite-control-height);
 }
 html[data-suite-components] :is(.btn,.btn-wine,.btn-ghost,.btn-danger,.sync-primary,.btn-estudar):disabled {
@@ -171,6 +171,9 @@ html[data-suite-components] :is(.modal-foot,.modal-f,.sync-buttons) :is(.btn,.bt
   justify-content:center;text-align:center;
 }
 html[data-suite-components] .modal-foot {flex-wrap:wrap;align-items:center;padding-top:12px}
+html[data-suite-components] .modal-foot :is(.btn-wine,.btn-ghost,.btn-danger) {
+  height:auto;padding-block:10px;max-width:100%;
+}
 html[data-suite-components="estante"] .modal {padding:20px;overscroll-behavior:contain}
 html[data-suite-components="leituras"] .modal {overscroll-behavior:contain}
 html[data-suite-components="concursos"] .modal-h {
@@ -180,6 +183,11 @@ html[data-suite-components="concursos"] .modal-h h3{color:var(--text)}
 html[data-suite-components="concursos"] .modal-h .pn-ic{color:var(--primary-ink);background:var(--primary-soft);border-radius:10px!important}
 html[data-suite-components="concursos"] .modal-h .icon-btn{color:var(--text);background:var(--surface-2);border-color:var(--border)}
 html[data-suite-components="concursos"] .modal-b{padding:16px 20px 20px;min-height:0}
+html[data-suite-components="concursos"] .fld input[type=password] {
+  width:100%;padding:10px 12px;background:var(--surface-2);color:var(--text);
+  border:1px solid var(--border-strong);font:inherit;
+}
+html[data-suite-components="concursos"] .fld input[type=password]:focus{border-color:var(--suite-focus)}
 html[data-suite-components="silhuetta"] .sync-header{margin-bottom:16px}
 html[data-suite-components="silhuetta"] .sync-close{border:1px solid var(--suite-rule);background:transparent}
 html[data-suite-components="silhuetta"] .sync-close svg{width:22px;height:22px}
