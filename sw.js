@@ -1,34 +1,10 @@
-// Minha Estante V0.27 — shell local e rede primeiro, sem interferir nos outros apps.
-const CACHE='estante-v8';
-const SCOPE=self.registration.scope;
-const SHELL=new URL('index.html',SCOPE).href;
-
-self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(CACHE)
-    .then(c=>c.addAll([new URL('./',SCOPE).href,SHELL]))
-    .then(()=>self.skipWaiting()));
-});
-self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(keys=>Promise.all(keys
-    .filter(k=>k.startsWith('estante-')&&k!==CACHE).map(k=>caches.delete(k))))
-    .then(()=>self.clients.claim()));
-});
-self.addEventListener('fetch',e=>{
-  const r=e.request;
-  if(r.method!=='GET'||!r.url.startsWith(SCOPE))return;
-  e.respondWith((async()=>{
-    try{
-      const resp=await fetch(r);
-      if(resp.ok){
-        try{const cache=await caches.open(CACHE);await cache.put(r,resp.clone());}
-        catch(_){/* A resposta de rede continua disponível. */}
-      }
-      if(resp.ok||r.mode!=='navigate')return resp;
-      const cached=await caches.match(r)||await caches.match(SHELL);
-      return cached||resp;
-    }catch(_){
-      const cached=await caches.match(r)||(r.mode==='navigate'?await caches.match(SHELL):null);
-      return cached||new Response('Sem conexão e sem cópia local',{status:504,headers:{'Content-Type':'text/plain;charset=utf-8'}});
-    }
-  })());
+/* estante — shell offline da Suite Retomar. */
+const SCOPE=new URL(self.registration.scope),PREFIX='estante:' + SCOPE.href + ':';
+const CACHE=PREFIX+'0.28',INDEX=new URL('./index.html',SCOPE).href;
+const ASSETS=["./index.html","./suite-ui.css","./suite-ui.js"];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(p=>new URL(p,SCOPE).href))).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith(PREFIX)||k.startsWith('estante-v') )&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==SCOPE.origin||!u.pathname.startsWith(SCOPE.pathname)||r.headers?.has('authorization'))return;
+ const page=r.mode==='navigate',key=page?INDEX:r;
+ e.respondWith((async()=>{const c=await caches.open(CACHE);try{const res=await fetch(r,{cache:page?'no-cache':'default'});if(res.ok){await c.put(key,res.clone()).catch(()=>{});return res}return (await c.match(key))||res;}catch{return (await c.match(key))||Response.error()}})());
 });

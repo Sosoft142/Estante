@@ -33,6 +33,9 @@ try{
   assert.ok(gearBox.x>=before.box.right-.5,'engrenagem deve ficar à direita da nuvem');
   assert.ok(Math.abs(gearBox.y-before.box.y)<1,'nuvem e engrenagem devem estar alinhadas');
   assert.ok(gearBox.x+gearBox.width<=width+1,'controle fora da tela');
+  const shortcuts=page.locator('nav.app-shortcuts:visible a');
+  assert.equal(await shortcuts.count(),4,'quatro atalhos');
+  for(const a of await shortcuts.all()){const b=await a.boundingBox();assert.equal(b.width,44);assert.equal(b.height,44);const i=await a.locator('img').boundingBox();assert.equal(i.width,32);assert.equal(i.height,32);}
   // Testa somente o CSS do componente; dados e rede real nunca são usados.
   for(const [state,color] of [['pending','rgb(122, 116, 125)'],['syncing','rgb(0, 155, 89)'],['confirmed','rgb(0, 155, 89)'],['error','rgb(176, 72, 82)']]){
    const style=await cloud.evaluate((e,state)=>{e.dataset.syncState=state;const svg=e.querySelector('svg');return {color:getComputedStyle(e).color,animation:getComputedStyle(svg).animationName,filter:getComputedStyle(svg).filter};},state);
@@ -46,10 +49,14 @@ try{
   await cloud.click();
   const dialog=page.locator("#sincoverlay");
   await dialog.waitFor({state:'visible'});
+  await dialog.locator('.suite-sync-status').waitFor({state:'visible'});
   assert.ok(await dialog.getByText(/sincroniza|token|github/i).count()>0,'painel errado');
   await mkdir('qa/sync-header-output',{recursive:true});
   await page.screenshot({path:'qa/sync-header-output/'+width+'.png',fullPage:false});
   console.log('PASS: '+width+'px, ícone, cor, dimensão, posição e painel');
+  await page.goBack();await dialog.waitFor({state:'hidden'});
+  await gear.click();await page.locator('.suite-settings').waitFor({state:'visible'});
+  await page.goBack();await page.locator('.suite-settings').waitFor({state:'hidden'});
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r));}
