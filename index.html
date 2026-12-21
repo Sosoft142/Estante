@@ -311,7 +311,7 @@ thead th.th-filterable{cursor:default;}
 }
 
 /* ===== sincronizacao ===== */
-#sincbtn{display:inline-flex;align-items:center;}
+#sincbtn{display:grid;place-items:center;}
 .sinc-estado{font-size:12.5px;color:var(--ink-soft);margin:0 0 14px;font-weight:600;}
 .sinc-estado.sp-ok{color:#3F6A36;background:none;width:auto;height:auto;border-radius:0;}
 .sinc-estado.sp-conflito{color:#8A3714;background:none;width:auto;height:auto;border-radius:0;}
@@ -846,6 +846,27 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
   .c-actions .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px}
 }
 
+/* Cabeçalho de sincronização — padrão Retomar. */
+.retomar-header-tools{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:none}
+.retomar-header-tools>button{appearance:none;display:grid;place-items:center;box-sizing:border-box;position:relative;overflow:visible;width:44px;min-width:44px;height:44px;min-height:44px;padding:10px;border:0;border-radius:10px;background:transparent!important;box-shadow:none!important;cursor:pointer;flex:none;line-height:1}
+.retomar-header-tools>button>.ui-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible;flex:none}
+.retomar-header-tools>button:focus-visible{outline:2px solid var(--primary,var(--accent,#067f79));outline-offset:2px}
+.retomar-header-tools>.retomar-settings-trigger{color:var(--ink-soft,var(--muted,#607381))}
+.retomar-header-tools>.retomar-settings-trigger:is(:hover,:focus-visible){color:var(--primary,var(--accent,#067f79))}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=local],.retomar-header-tools>.retomar-sync-trigger[data-sync-state=pending]{color:#7a747d}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=confirmed],.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]{color:#009b59}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=error]{color:#b04852}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=confirmed]>.ui-icon,.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]>.ui-icon{filter:drop-shadow(0 0 2px #00b96866) drop-shadow(0 0 4px #00b96833);stroke-width:1.7}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]>.ui-icon{animation:retomar-cloud-glow 1.4s ease-in-out infinite}
+@keyframes retomar-cloud-glow{0%,100%{opacity:1;filter:drop-shadow(0 0 2px #00b96866) drop-shadow(0 0 4px #00b96833)}50%{opacity:.5;filter:drop-shadow(0 0 1px #00b96833) drop-shadow(0 0 2px #00b9681a)}}
+:root[data-motion=off] .retomar-sync-trigger>.ui-icon{animation:none!important}
+@media(prefers-reduced-motion:reduce){.retomar-sync-trigger>.ui-icon{animation:none!important}}
+@media(max-width:650px){.retomar-header-tools{gap:2px}.retomar-header-tools>button{padding:11px}.retomar-header-tools>button>.ui-icon{width:21px;height:21px}}
+@media(max-width:350px){.retomar-header-tools{gap:0}.retomar-header-tools>button{width:40px;min-width:40px;padding:10px}}
+.topbar .hero-line{padding-right:98px;min-height:44px}
+.topbar .hero-line>div{min-width:0;overflow-wrap:anywhere}
+.shelf-header-tools{position:absolute;top:0;right:0;z-index:1}
+@media(max-width:350px){.topbar .hero-line{padding-right:86px}}
 </style>
 </head>
 <body>
@@ -1354,12 +1375,12 @@ function createInstallPanel(headingTag){
   function pintarSinc(){
     var b = document.getElementById('sincbtn');
     if(!b) return;
-    b.className = 'sinc-ind sinc-hero sinc-' + sincEstado;
-    b.title = SINC_ROTULO[sincEstado] + (sincDetalhe ? ' — ' + sincDetalhe : '');
-    b.setAttribute('aria-label', 'Sincronização: ' + SINC_ROTULO[sincEstado]);
-    var t = document.getElementById('sinctxt');
-    if(t) t.textContent = (sincEstado === 'conflito') ? 'Conflito'
-                        : (sincEstado === 'erro') ? 'Erro' : 'Nuvem';
+    var kind = salvamentoFalhou||conflitoLocal||['erro','conflito'].indexOf(sincEstado)>=0?'error':sincOcupado?'syncing':!sincLigada()?'local':sincEstado==='ok'&&!envioAgendado&&!envioPendente&&!mudouLocal()?'confirmed':'pending';
+    var detail = salvamentoFalhou?'Não foi possível salvar neste aparelho. Exporte uma cópia.':sincDetalhe||(kind==='local'?'Conecte para usar os mesmos dados nos seus aparelhos.':kind==='pending'?'Aguardando a conferência da nuvem.':kind==='syncing'?'Conferindo a nuvem.':'A cópia deste aparelho foi conferida.');
+    var label = ({local:'Não conectado',pending:'Envio pendente',syncing:'Sincronizando',confirmed:'Sincronizado',error:'Sincronização não confirmada'})[kind];
+    b.dataset.syncState=kind;
+    b.setAttribute('aria-busy',String(kind==='syncing'));
+    b.setAttribute('aria-label',label+'. '+detail+' Abrir sincronização.');
     var aviso=document.getElementById('syncnotice'); if(aviso){aviso.hidden=!sincLigada()||['conflito','erro','pendente'].indexOf(sincEstado)<0;aviso.textContent=SINC_ROTULO[sincEstado]+(sincDetalhe?' — '+sincDetalhe:'');}
     var painel = document.getElementById('sincestado');
     if(painel){
@@ -1384,8 +1405,8 @@ function createInstallPanel(headingTag){
     var ov = document.createElement('div');
     ov.className = 'overlay'; ov.id = 'sincoverlay';
     ov.innerHTML =
-      '<div class="modal" role="dialog" aria-modal="true">'
-      + '<div class="modal-head"><h2>Sincronização</h2>'
+      '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="sinc-title">'
+      + '<div class="modal-head"><h2 id="sinc-title">Sincronização</h2>'
       + '<button class="icon-btn" id="sincx" aria-label="Fechar">'+svg(IC.x)+'</button></div>'
       + '<p class="sinc-estado" id="sincestado"></p>'
       + '<div id="caixaconflito" class="sinc-conflito" style="display:none">'
@@ -1758,7 +1779,7 @@ function createInstallPanel(headingTag){
   }
 
 
-  var APP_VERSAO    = '0.26';
+  var APP_VERSAO    = '0.27';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -2383,6 +2404,7 @@ function createInstallPanel(headingTag){
     var msg=document.getElementById('storagewarningtext');
     if(msg)msg.textContent=conflitoLocal?'Acervo alterado em outra aba. Exporte esta versão antes de recarregar.':armazenamentoInvalido?'Acervo original preservado: falha de leitura.':'Alterações locais não salvas. Exporte uma cópia.';
     var original=document.getElementById('exportoriginal');if(original)original.hidden=!armazenamentoInvalido;
+    pintarSinc();
   }
   function abrirNotas(b){
     fecharNotas();var o=document.createElement('div');o.id='notesoverlay';o.className='overlay';
@@ -2406,7 +2428,7 @@ function createInstallPanel(headingTag){
     app.innerHTML =
       '<div class="topbar">'
         +'<header class="hero" id="hero"></header>'
-        +'<button class="sinc-ind sinc-hero sinc-desligado" id="sincbtn" title="Sincronização" aria-label="Sincronização">'+svg(IC.nuvem,20)+'<span id="sinctxt" class="sr-only">Nuvem</span></button>'
+        +'<div class="retomar-header-tools shelf-header-tools"><button type="button" class="retomar-sync-trigger" id="sincbtn"  data-sync-state="local" aria-label="Não conectado. Conecte para usar os mesmos dados nos seus aparelhos. Abrir sincronização." aria-busy="false" aria-haspopup="dialog" aria-controls="sincoverlay"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .3-8A5.5 5.5 0 0 0 6.6 9a4.5 4.5 0 0 0 .4 9Z"/></svg></button><button type="button" class="retomar-settings-trigger" id="cfgbtn"  aria-label="Configurações" title="Configurações"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.5 2.5-1.4.8-2.4-.8-2.4 4.2 1.9 1.7v1.6l-1.9 1.7 2.4 4.2 2.4-.8 1.4.8L9 21h6l.5-2.5 1.4-.8 2.4.8 2.4-4.2-1.9-1.7v-1.6l1.9-1.7-2.4-4.2-2.4.8-1.4-.8L15 3Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>'
       +'</div>'
       +'<button id="syncnotice" class="syncnotice" hidden aria-live="polite"></button>'
       +'<div class="viewbar">'
@@ -2415,7 +2437,6 @@ function createInstallPanel(headingTag){
           +'<button data-v="autor" aria-pressed="false">'+svg(IC.autor,15)+' Por autor</button>'
         +'</div>'
         +'<div class="viewbar-right">'
-          +'<button class="icon-toggle" id="cfgbtn" title="Configurações" aria-label="Configurações">'+svg(IC.settings,18)+'</button>'
           +'<button class="icon-toggle" id="tema" title="Modo escuro" aria-label="Modo escuro"></button>'
         +'</div>'
       +'</div>'
