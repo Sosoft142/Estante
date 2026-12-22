@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Minha estante · V0.26 -->
+<!-- Minha estante · V0.35 -->
 <html data-suite-components="estante" data-suite-back="estante" lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -843,10 +843,34 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
 .topbar .hero-line>div{min-width:0;overflow-wrap:anywhere}
 .shelf-header-tools{position:absolute;top:0;right:0;z-index:1}
 @media(max-width:350px){.topbar .hero-line{padding-right:86px}}
+.isbn-line{display:flex;gap:8px}
+.isbn-line input{flex:1;min-width:0}
+.isbn-line button{flex:none;min-height:44px}
+#isbnInfo,.csv-tip,#csvStatus,.csv-row small,.csv-row em{font-size:12px;line-height:1.5;color:var(--ink-soft);overflow-wrap:anywhere}
+.csv-dialog{max-width:610px;display:flex;flex-direction:column;min-width:0}
+.csv-dialog .modal-head{margin-bottom:6px}
+.csv-tip{margin:0 0 8px;font-size:13px}
+#csvStatus,.csv-row em{color:var(--primary-ink);font-weight:600;font-style:normal}
+.csv-tools,.csv-tools label,.csv-row{display:flex;gap:10px;align-items:center;cursor:pointer}
+.csv-tools{justify-content:space-between;flex-wrap:wrap;gap:4px;padding:5px 0;font-size:13px}
+.csv-tools label{min-height:40px}
+.csv-dialog input[type=checkbox]{accent-color:var(--primary);width:18px;height:18px;flex:none;margin:0}
+.csv-list{min-height:86px;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line)}
+.csv-row{padding:11px 5px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.csv-row+.csv-row{border-top:1px solid var(--line-soft)}
+.csv-row:has(input:checked){background:var(--primary-soft)}
+.csv-row small,.csv-row em{display:block;margin-top:2px}
+.csv-dialog .modal-foot{margin-top:0;border:0}
+.csv-dialog button:disabled,.isbn-line button:disabled{opacity:.55;cursor:default}
+#sortAdded[aria-pressed=true]{color:var(--primary-ink);background:var(--primary-soft)}
+@media(max-width:900px){#sortAdded{display:none}}
+@media(max-height:480px){.csv-dialog{display:block}.csv-list{max-height:55vh}}
+.app:has(.overlay) .toast{display:none}
 </style>
 <link rel="stylesheet" href="./suite-ui.css">
 <script src="./suite-sync.js"></script>
 <script src="./suite-ui.js"></script>
+<script src="./book-import.js"></script>
 </head>
 <body>
 <template id="app-shortcuts-template">
@@ -1061,7 +1085,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     if(typeof p.a === 'string') fAuthor = p.a;
     if(Array.isArray(p.st)) fStatus = p.st.filter(function(s){ return STATUS_ORDER.indexOf(s)>=0; });
     if(Array.isArray(p.ct)) fCats = p.ct.filter(function(c){return typeof c==='string';});
-    if(['title','author','year','category','status','progress'].indexOf(p.sk)>=0) sortKey = p.sk;
+    if(['title','author','year','category','status','progress','addedAt'].indexOf(p.sk)>=0) sortKey = p.sk;
     sortDir = (p.sd === 'desc') ? 'desc' : 'asc';
     groupAuthor = !!p.gr;
     if(p.cfg && typeof p.cfg === 'object'){ cfgMem = p.cfg; CFG(); }   // personalizacao da nuvem
@@ -1069,7 +1093,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
 
   // 4.4.2: TODO caminho que troca os dados inteiros passa pelas migracoes.
   // Esta e a funcao idempotente, chamada nos tres lugares: ao abrir (load),
-  // ao trazer da nuvem, e ao colar backup.
+  // ao trazer da nuvem e ao restaurar uma cópia.
   function adotarPayload(p){
     var lista=listaPayload(p);
     if(!listaValida(lista) || (p && typeof p.v==='number' && p.v>3)) return false;
@@ -1107,7 +1131,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
   function protegerAntesDeTrocar(){
     guardarRecuperacao();
-    downloadJson(backupPayload(),'backup-antes-da-substituicao-'+stamp()+'.json');
+    downloadCSV(backupPayload(),'backup-antes-da-substituicao-'+stamp()+'.csv');
   }
 
   function chamarGistRaw(caminho, opcoes, token){
@@ -1278,7 +1302,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       if((!forcado && remoto && marca!==lerSincronizado()) || (forcado && esperado && marca!==esperado)){
         definirConflito(remoto,'versão remota alterada; confira os dados'); return;
       }
-      if(forcado && remoto){ downloadJson(remoto,'backup-remoto-'+stamp()+'.json'); }
+      if(forcado && remoto){ downloadCSV(remoto,'backup-remoto-'+stamp()+'.csv'); }
       if(!dataUpdatedAt){dataUpdatedAt=marcaNova(); if(!persistirAgora()) throw Error('não foi possível salvar');}
       var p=payload(); // snapshot de livros e preferências, não referência mutável
       return enviarRemoto(p).then(function(){
@@ -1381,10 +1405,10 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       + '<button type="button" class="btn-ghost sm" id="sincproteger">Proteger cópia antiga</button>'
       + '<div class="sinc-sep"></div>'
       + '<h3 class="sinc-sub">Backup manual</h3>'
-      + '<p class="dica">Exportação e importação diretas do estado. Funciona sem token e sem conexão.</p>'
+      + '<p class="dica">Restaurar um CSV completo da estante substitui livros e preferências. Para somar livros ao acervo, use Importar CSV nas configurações.</p>'
       + '<div class="sinc-acoes">'
-      +   '<button class="btn-ghost sm" id="bkcopiar">Copiar backup</button>'
-      +   '<button class="btn-ghost sm" id="bkrestaurar">Restaurar</button>'
+      +   '<button class="btn-ghost sm" id="bkexport">Baixar CSV</button>'
+      +   '<button class="btn-ghost sm" id="bkrestaurar">Restaurar CSV</button>'
       +   '<button class="btn-ghost sm" id="sincesquecer">Remover token</button>'
       + '</div>'
       + '</div>';
@@ -1429,36 +1453,12 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       if(!confirm('Remover o token deste dispositivo? Os livros permanecem armazenados localmente.')) return;
       if(envioAgendado){clearTimeout(envioAgendado);envioAgendado=null;} gravarToken(''); cloudKey.clear(); definirEstado('desligado'); alert('Token removido deste dispositivo.');
     });
-    document.getElementById('bkcopiar').addEventListener('click', copiarBackup);
-    document.getElementById('bkrestaurar').addEventListener('click', restaurarBackup);
+    document.getElementById('bkexport').addEventListener('click', doExport);
+    document.getElementById('bkrestaurar').addEventListener('click', function(){fecharSinc();importFile.click();});
     pintarSinc();
   }
 
-  // ---- 4.5 backup manual: copiar e restaurar, sem token dentro ----
-  function textoBackup(){
-    return JSON.stringify(backupPayload(), null, 1);
-  }
-  function copiarBackup(){
-    var txt = textoBackup();
-    function avisar(){
-      alert('Backup copiado. Livros: ' + books.length + '. Marcações de leitura: '
-            + contarMarcacoes() + ' marcacao(oes) de leitura.');
-    }
-    try{
-      navigator.clipboard.writeText(txt).then(avisar, function(){ mostrarParaCopiar(txt); });
-    }catch(e){ mostrarParaCopiar(txt); }
-  }
-  function mostrarParaCopiar(txt){
-    window.prompt('Copie o backup abaixo (Ctrl+C):', txt);
-  }
-  function contarMarcacoes(){
-    var n = 0;
-    books.forEach(function(b){
-      if(b.status && b.status !== 'nao_lido') n++;
-      else if(b.pagesRead != null) n++;
-    });
-    return n;
-  }
+  // Restauração completa, independente da importação aditiva.
   function aplicarBackup(p){
     var lista=listaPayload(p);
     if(!listaValida(lista) || (p && typeof p.v==='number' && p.v>3)){ alert('Backup inválido ou de versão incompatível. Todos os registros precisam ter título; o acervo não foi alterado.'); return false; }
@@ -1472,22 +1472,21 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     }
     if(!confirm('Substituir '+books.length+' livro(s) por '+lista.length+'? Uma cópia do acervo atual será baixada.')) return false;
     if(!armazenamentoInvalido) protegerAntesDeTrocar();
+    const prior=backupPayload(), mark=dataUpdatedAt, empty=abriuVazio, invalid=armazenamentoInvalido;
     armazenamentoInvalido=false; conflitoLocal=false;
     if(!adotarPayload(p)) return false;
     if(p && p.prefs && typeof p.prefs.dark==='boolean') dark=p.prefs.dark;
+    dataUpdatedAt=marcaNova();
+    if(!persist()){
+      adotarPayload(prior);dataUpdatedAt=mark;abriuVazio=empty;dark=prior.prefs.dark;
+      armazenamentoInvalido=invalid;atualizarAviso();return false;
+    }
     if(!p || !p.prefs) clearFilters();
-    limparDesfazer(); dataUpdatedAt=marcaNova(); persist();
+    limparDesfazer();
     refreshAuthorOptions(); refletirControles(); renderHero(); renderTable(); agendarEnvio();
     notificar('Backup restaurado: '+books.length+' livro(s).');
     return true;
   }
-  function restaurarBackup(){
-    var txt=window.prompt('Cole aqui o backup que você copiou:','');
-    if(!txt || !txt.trim()) return;
-    try{ aplicarBackup(JSON.parse(txt)); }
-    catch(e){ alert('Backup inválido: o conteúdo não é JSON válido.'); }
-  }
-
   // ========================= menu de personalizacao =========================
   // As preferencias moram junto do resto do estado (vao na sincronizacao) e sao
   // normalizadas na leitura, para arquivo antigo abrir sem precisar de migracao.
@@ -1666,10 +1665,11 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
 
       + '<div class="sinc-sep"></div>'
       + '<h3 class="settings-group-title">Dados e sincronização</h3>'
-      + '<p class="dica">Backup do acervo em arquivo JSON.</p>'
+      + (books.length?'<p class="dica">Data e hora de adição disponíveis para '+books.filter(b=>b.addedAt).length+' de '+books.length+' livros.</p>':'')
+      + '<p class="dica">Importe uma lista com título ou ISBN para adicionar livros sem substituir o acervo. O CSV exportado inclui datas, progresso, notas e preferências.</p>'
       + '<div class="sinc-acoes">'
-      +   '<button type="button" class="btn-ghost sm" id="cfgSync">Gerenciar conexão</button><button type="button" class="btn-ghost sm" id="cfgImp">'+svg(IC.up,14)+' Importar</button>'
-      +   '<button type="button" class="btn-ghost sm" id="cfgExp">'+svg(IC.down,14)+' Exportar</button>'
+      +   '<button type="button" class="btn-ghost sm" id="cfgSync">Gerenciar conexão</button><button type="button" class="btn-ghost sm" id="cfgCSV">'+svg(IC.up,14)+' Importar CSV</button>'
+      +   '<button type="button" class="btn-ghost sm" id="cfgExp">'+svg(IC.down,14)+' Exportar CSV</button>'
       +   '<button type="button" class="btn-ghost sm" id="cfgRecovery" hidden>Última cópia de segurança</button>'
       + '</div>'
 
@@ -1720,8 +1720,8 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     });
     // Dados: importar / exportar (fecha o modal e executa a ação)
     document.getElementById('cfgExp').addEventListener('click', function(){ cancelarConfig(acentoSalvo,ocultoSalvo); doExport(); });
-    document.getElementById('cfgImp').addEventListener('click', function(){ cancelarConfig(acentoSalvo,ocultoSalvo); importFile.click(); });
-    var rec=document.getElementById('cfgRecovery');try{var copia=localStorage.getItem(RECOVERY_KEY);if(copia){rec.hidden=false;rec.addEventListener('click',function(){downloadJson(JSON.parse(copia),'estante-copia-de-seguranca-'+stamp()+'.json');});}}catch(e){}
+    document.getElementById('cfgCSV').addEventListener('click',function(){cancelarConfig(acentoSalvo,ocultoSalvo);document.getElementById('csvfile').click();});
+    var rec=document.getElementById('cfgRecovery');try{var copia=localStorage.getItem(RECOVERY_KEY);if(copia){rec.hidden=false;rec.addEventListener('click',function(){downloadCSV(JSON.parse(copia),'estante-copia-de-seguranca-'+stamp()+'.csv');});}}catch(e){}
   }
 
   function cancelarConfig(acentoSalvo, ocultoSalvo){
@@ -1733,7 +1733,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.34';
+  var APP_VERSAO    = '0.35';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -1812,7 +1812,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   function normalize(b){
     b=b && typeof b==='object' && !Array.isArray(b)?b:{};
     var id=typeof b.id==='string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(b.id)?b.id:uid();
-    var o={id:id,title:texto(b.title).trim()||'Sem título',author:texto(b.author).trim(),year:inteiro(b.year),
+    var o={id:id,isbn:b.isbn?BookImport.isbn(b.isbn):'',addedAt:addedDate(b),title:texto(b.title).trim()||'Sem título',author:texto(b.author).trim(),year:inteiro(b.year),
       category:texto(b.category).trim(),genre:texto(b.genre).trim(),
       status:STATUS_ORDER.indexOf(b.status)>=0?b.status:'nao_lido',edition:texto(b.edition).trim(),
       pages:pagina(b.pages),pagesRead:pagina(b.pagesRead),notes:texto(b.notes)};
@@ -1908,7 +1908,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       fAuthor = typeof u.a==='string'?u.a:'';
       fStatus = Array.isArray(u.st)?u.st.filter(function(s){ return STATUS_ORDER.indexOf(s)>=0; }):[];
       fCats = Array.isArray(u.ct)?u.ct.filter(function(c){return typeof c==='string';}):[];
-      sortKey = ['title','author','year','category','status','progress'].indexOf(u.sk)>=0?u.sk:'title';
+      sortKey = ['title','author','year','category','status','progress','addedAt'].indexOf(u.sk)>=0?u.sk:'title';
       sortDir = (u.sd==='desc')?'desc':'asc';
       groupAuthor = !!u.gr;
       dark = (typeof u.dark==='boolean') ? u.dark : dark;   // sem valor: mantem o do sistema
@@ -1936,9 +1936,9 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     var r=num(b.pagesRead); return (r==null)?0:Math.max(0,Math.min(1,r/t));
   }
   function computeList(){
-    var q=buscaNormal(query).trim();
+    var q=buscaNormal(query).trim(),code=/^(isbn|[0-9])/i.test(q)?BookImport.isbn(q):'';
     var out=books.filter(function(b){
-      if(q && buscaNormal(b.title+' '+(b.author||'')+' '+(b.genre||'')+' '+(b.edition||'')).indexOf(q)<0) return false;
+      if(q && !(code && b.isbn===code) && buscaNormal(b.title+' '+(b.author||'')+' '+(b.genre||'')+' '+(b.edition||'')+' '+(b.isbn||'')).indexOf(q)<0) return false;
       if(fAuthor && b.author!==fAuthor) return false;
       if(fCats.length && fCats.indexOf(b.category)<0) return false;
       if(fStatus.length && fStatus.indexOf(b.status)<0) return false;
@@ -1947,6 +1947,10 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     var dir = sortDir==='asc'?1:-1;
     out.sort(function(a,b){
       var r=0;
+      if(sortKey==='addedAt'){
+        // A ordenação estável preserva a sequência do CSV para um mesmo lote.
+        return String(a.addedAt||'').localeCompare(String(b.addedAt||''))*dir;
+      }
       if(sortKey==='year'){
         var x=a.year==null?-Infinity:a.year, y=b.year==null?-Infinity:b.year;
         r = (x<y?-1:x>y?1:0)*dir;
@@ -2102,7 +2106,8 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     return '<tr>'
       +'<td class="c-title" data-label="Título"><span class="title-txt">'+esc(b.title)+'</span>'
         +(b.notes?'<button class="note-dot" data-act="notes" data-id="'+esc(b.id)+'" title="Consultar notas" aria-label="Consultar notas">Notas</button>':'')
-        +(b.edition?'<span class="edition">'+esc(b.edition)+'</span>':'')+'</td>'
+        +(b.edition?'<span class="edition">'+esc(b.edition)+'</span>':'')
+        +(sortKey==='addedAt'?'<span class="edition">'+(b.addedAt?'Adicionado em '+formatAdded(b.addedAt):'Data de adição desconhecida')+'</span>':'')+'</td>'
       +'<td class="c-author" data-label="Autor">'+(b.author?esc(b.author):'<span class="muted">—</span>')+'</td>'
       +'<td class="c-year mono" data-label="Ano">'+(b.year!=null?esc(b.year):'<span class="muted">—</span>')+'</td>'
       +'<td class="c-cat" data-label="Categoria">'+catCell+(b.genre?'<span class="genre">'+esc(b.genre)+'</span>':'')+'</td>'
@@ -2117,7 +2122,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   // cabeçalho da tabela some quando as linhas viram cards, então estes botões
   // reaproveitam o mesmo data-act="sort" para manter a ordenação acessível.
   function sortBarHtml(){
-    var cols=[['title','Título'],['author','Autor'],['year','Ano'],['category','Categoria'],['status','Status'],['progress','Progresso']].filter(function(c){return !(c[0]==='year'&&escondido('col_ano')) && !(c[0]==='category'&&escondido('col_cat')) && !(c[0]==='progress'&&escondido('col_prog'));});
+    var cols=[['title','Título'],['author','Autor'],['year','Ano'],['category','Categoria'],['status','Status'],['progress','Progresso'],['addedAt','Adição']].filter(function(c){return !(c[0]==='year'&&escondido('col_ano')) && !(c[0]==='category'&&escondido('col_cat')) && !(c[0]==='progress'&&escondido('col_prog'));});
     return '<div class="list-controls" role="group" aria-label="Ordenar"><span class="lc-lbl">Ordenar</span>'
       + cols.map(function(c){
           var on=sortKey===c[0];
@@ -2128,12 +2133,17 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       + '</div>';
   }
   function renderTable(){
+    const addSort=document.getElementById('sortAdded');
+    const byDate=sortKey==='addedAt';
+    addSort.setAttribute('aria-pressed',String(byDate));
+    addSort.textContent='Data de adição'+(byDate?(sortDir==='desc'?' ▾':' ▴'):'');
+    addSort.title=byDate && sortDir==='desc'?'Mostrar mais antigos primeiro':'Mostrar mais recentes primeiro';
     var list=computeList();
     var total=books.length;
     var html='';
     if(list.length===0){
       html='<div class="empty">'+(total===0
-        ? '<p class="empty-big">Estante vazia.</p><p>Inclua o primeiro livro ou restaure seu acervo.</p><div class="empty-actions"><button class="btn-wine" data-act="newbook">Adicionar livro</button><button class="btn-ghost" data-act="importbackup">Importar backup</button></div>'
+        ? '<p class="empty-big">Estante vazia.</p><p>Inclua o primeiro livro ou restaure seu acervo.</p><div class="empty-actions"><button class="btn-wine" data-act="newbook">Adicionar livro</button><button class="btn-ghost" data-act="importcsv">Importar CSV</button></div>'
         : '<p class="empty-big">Nenhum livro encontrado.</p><p>Altere a busca ou os filtros para ver mais livros.</p><button class="btn-ghost sm suite-list-reset" data-act="clearall">Limpar filtros</button>')+'</div>';
     } else {
       var clearTh='<th class="c-actions">Ações</th>';
@@ -2233,6 +2243,9 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     var v=function(x){ return esc(x==null?'':x); };
     return '<div class="modal suite-editor" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title">'
       +'<div class="modal-head"><h2 id="book-dialog-title">'+(isEdit?'Editar livro':'Adicionar livro')+'</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
+      +(isEdit?'<p class="csv-tip">'+(b.addedAt?'Adicionado em '+formatAdded(b.addedAt):'Data de adição desconhecida')+'</p>':'')
+      +'<div class="field"><label for="m_isbn">ISBN (opcional)</label><div class="isbn-line"><input id="m_isbn" placeholder="ISBN-10 ou ISBN-13" autocomplete="off" aria-describedby="isbnInfo" value="'+v(b.isbn)+'"><button type="button" class="btn-ghost" id="lookupISBN">'+svg(IC.search,14)+' Buscar</button></div>'
+      +'<span id="isbnInfo" role="status">A busca envia apenas o ISBN aos catálogos públicos.</span></div>'
       +'<div class="field"><label for="m_title">Título (obrigatório)</label><input id="m_title" required aria-describedby="m_err" value="'+v(b.title)+'" placeholder="Ex.: Filosofia da moda"><span class="err-msg" id="m_err" style="display:none">Título obrigatório.</span></div>'
       +'<div class="field"><label for="m_author">Autor</label><input id="m_author" value="'+v(b.author)+'" placeholder="Ex.: Georg Simmel"></div>'
       +'<div class="row-2"><div class="field"><label for="m_year">Ano (1ª publicação)</label><input id="m_year" type="number" value="'+v(b.year)+'" placeholder="Ex.: 1905"></div>'
@@ -2248,7 +2261,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       +'</div>';
   }
   function modalOpen(){ return !!document.getElementById('overlay'); }
-  function closeModal(){ var o=document.getElementById('overlay'); if(o) o.parentNode.removeChild(o); restaurarFoco(); }
+  function closeModal(){ var o=document.getElementById('overlay'); if(o){o._cancel?.();o.parentNode.removeChild(o);} restaurarFoco(); }
   function pedirFecharLivro(){var o=document.getElementById('overlay');if(!o)return; if(o._initial!==undefined && o._initial!==valoresModal(o) && !confirm('Descartar as alterações não salvas deste livro?'))return;closeModal();}
   function valoresModal(o){return JSON.stringify(Array.from(o.querySelectorAll('input,select,textarea')).map(function(el){return el.value;}));}
 
@@ -2271,6 +2284,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     overlay.innerHTML=modalHtml(b,!!existing);
     app.appendChild(overlay);
     focarModal(overlay);
+    bindISBN(overlay);
     overlay._initial=valoresModal(overlay);
     overlay.addEventListener('mousedown', function(e){ if(e.target===overlay) pedirFecharLivro(); });
     overlay.addEventListener('click', function(e){ e.stopPropagation(); });
@@ -2294,17 +2308,210 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     if(total.validity?.badInput||(total.value!=='' && (inteiro(total.value)==null || num(total.value)<0))){ RetomarSuite.setFieldError(total,'Informe um número inteiro de páginas totais, igual ou maior que zero.'); return; }
     if(lidas.validity?.badInput||(lidas.value!=='' && (inteiro(lidas.value)==null || num(lidas.value)<0 || (total.value!=='' && num(lidas.value)>num(total.value))))){ RetomarSuite.setFieldError(lidas,'Informe um número inteiro entre zero e o total de páginas.'); return; }
     if(ano.validity?.badInput||(ano.value!=='' && inteiro(ano.value)==null)){ RetomarSuite.setFieldError(ano,'Informe um ano inteiro.'); return; }
-    var data={ title:title, author:g('m_author').value.trim(), year:num(g('m_year').value),
+    const input=g('m_isbn'), isbn=BookImport.isbn(input.value);
+    if(input.value.trim() && !isbn){RetomarSuite.setFieldError(input,'Confira o ISBN de 10 ou 13 dígitos.');return;}
+    const duplicate=isbn && books.find(b=>b!==existing && b.isbn===isbn);
+    if(duplicate && (!existing || existing.isbn!==isbn) && !confirm('Este ISBN já está na estante em “'+duplicate.title+'”. Salvar outra cópia?'))return;
+    var data={ isbn:isbn,title:title, author:g('m_author').value.trim(), year:num(g('m_year').value),
       category:g('m_cat').value, genre:g('m_genre').value.trim(), status:g('m_status').value,
       edition:g('m_edition').value.trim(), pages:num(g('m_pages').value), pagesRead:num(g('m_pagesr').value), notes:g('m_notes').value };
     if(existing){ Object.assign(existing,normalize(Object.assign({},existing,data))); }
-    else { books.push(normalize(data)); }
+    else { data.addedAt=new Date().toISOString();books.push(normalize(data)); }
     closeModal(); onMutation();
   }
 
+  // Datas dos IDs gerados por uid() nas versões anteriores.
+  function addedDate(b){
+    if(Object.prototype.hasOwnProperty.call(b,'addedAt')){
+      var time=typeof b.addedAt==='string'?Date.parse(b.addedAt):NaN;
+      return Number.isFinite(time)?new Date(time).toISOString():null;
+    }
+    var m=/^b-([a-z0-9]{8,9})-[a-z0-9]{5}$/.exec(b.id);
+    var ms=m && parseInt(m[1],36);
+    return ms>=Date.UTC(2000,0,1) && ms<=Date.now()+86400000 ? new Date(ms).toISOString() : null;
+  }
+  const dateTimeBR=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium'});
+  function formatAdded(iso){return dateTimeBR.format(new Date(iso));}
+  function sortBooks(k){
+    if(sortKey===k) sortDir=sortDir==='asc'?'desc':'asc';
+    else {sortKey=k;sortDir=k==='addedAt'?'desc':'asc';}
+    openFilterCol=openMenuId=confirmId=null;
+    renderTable();
+  }
+  function bindISBN(o){
+    const input=o.querySelector('#m_isbn'), btn=o.querySelector('#lookupISBN'), msg=o.querySelector('#isbnInfo');
+    let pending,filled={};
+    function reset(){
+      pending?.abort();
+      btn.disabled=false;
+      RetomarSuite.clearFieldError(input);
+      for(const [id,val] of Object.entries(filled)){
+        const el=o.querySelector('#m_'+id);
+        if(el.value===val) el.value='';
+      }
+      filled={};
+      msg.textContent='A busca envia apenas o ISBN aos catálogos públicos.';
+    }
+    async function search(){
+      const code=BookImport.isbn(input.value);
+      if(!code){RetomarSuite.setFieldError(input,'Confira o ISBN de 10 ou 13 dígitos.');return;}
+      if(btn.disabled) return;
+      RetomarSuite.clearFieldError(input);
+      const request=pending=new AbortController();
+      btn.disabled=true;
+      msg.textContent='Consultando catálogos…';
+      try{
+        const hit=await BookImport.lookup(code,request.signal);
+        if(!o.isConnected || request.signal.aborted) return;
+        for(const [id,val] of Object.entries(hit.book)){
+          const field=o.querySelector('#m_'+id);
+          if(val && !field.value.trim()){
+            field.value=val;filled[id]=field.value;
+            field.dispatchEvent(new Event('input'));
+          }
+        }
+        msg.textContent=hit.name+' · '+hit.book.title+'. Confira os dados antes de salvar.';
+      }catch(e){ if(!request.signal.aborted) msg.textContent=e.message; }
+      finally{if(pending===request) btn.disabled=false;}
+    }
+    input.addEventListener('input',reset);
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();search();}});
+    btn.addEventListener('click',search);
+    o._cancel=()=>pending?.abort();
+  }
+
+  async function previewCSV(file){
+    if(modalOpen()) return;
+    const o=document.createElement('div');
+    o.className='overlay';o.id='overlay';
+    o.innerHTML='<div class="modal suite-editor csv-dialog" role="dialog" aria-modal="true" aria-labelledby="csvTitle">'
+      +'<div class="modal-head"><h2 id="csvTitle">Importar CSV</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
+      +'<p class="csv-tip">Só os livros marcados serão adicionados. Seu acervo e o progresso de leitura serão preservados.</p>'
+      +'<div id="csvStatus" role="status">Lendo arquivo…</div>'
+      +'<div class="csv-tools" hidden><label><input id="checkCSV" type="checkbox"> Selecionar todos</label>'
+      +'<button class="btn-ghost sm" id="findCSV" type="button">Buscar por ISBN</button></div>'
+      +'<div class="csv-list" hidden></div>'
+      +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Cancelar</button>'
+      +'<button class="btn-wine" id="applyCSV" disabled>Adicionar</button></div></div>';
+    app.appendChild(o);focarModal(o);
+    const get=s=>o.querySelector(s), list=get('.csv-list'), all=get('#checkCSV'), tools=get('.csv-tools');
+    const status=get('#csvStatus'), apply=get('#applyCSV'), lookup=get('#findCSV');
+    let entries=[], pending=null;
+    const before=dataUpdatedAt;
+    o._cancel=()=>pending?.abort();
+    o.addEventListener('click',e=>{if(e.target===o || e.target.closest('[data-x],[data-cancel]'))closeModal();});
+    function counts(){
+      let n=0,available=0;
+      for(const item of entries){
+        if(item.checked) n++;
+        if(!item.blocked) available++;
+      }
+      all.disabled=!available || !!pending;
+      all.checked=available>0 && n===available;
+      all.indeterminate=n>0 && n<available;
+      apply.disabled=!n || !!pending;
+      apply.textContent='Adicionar ('+n+')';
+    }
+    function needsLookup({book:b,needsTitle,blocked}){
+      return needsTitle || (!blocked && b.isbn && (!b.author || !b.edition || !b.pages));
+    }
+    function draw(){
+      BookImport.classify(entries,books);
+      let possible=0, skipped=0,missing=0;
+      list.innerHTML=entries.map((item,i)=>{
+        const b=item.book;
+        if(item.blocked) skipped++;
+        if(item.similar) possible++;
+        if(needsLookup(item)) missing++;
+        if(item.blocked) item.checked=false;
+        else if(!item.touched) item.checked=!item.similar;
+        const label=item.error || item.issue || item.blocked || (item.similar?'Possível duplicata. Confira o título e a edição.':'');
+        const detail=[b.author,b.edition,b.pages?b.pages+' p.':'',b.isbn||item.raw].filter(Boolean).join(' · ');
+        return '<label class="csv-row"><input type="checkbox" data-row="'+i+'" '+(item.checked?'checked ':'')+(item.blocked?'disabled':'')+'>'
+          +'<span><strong>'+esc(b.title||'Registro '+(i+1))+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')
+          +(label?'<em>'+esc(label)+'</em>':'')+'</span></label>';
+      }).join('');
+      status.textContent=entries.length+(entries.length===1?' registro':' registros')+(skipped?' · '+skipped+' de fora':'')+(possible?' · '+possible+' para revisar':'');
+      if(missing) status.textContent+=' · Consulte os dados ausentes enviando apenas os ISBNs aos catálogos públicos.';
+      lookup.hidden=!missing;
+      lookup.textContent='Buscar por ISBN ('+missing+')';
+      tools.hidden=list.hidden=false;
+      counts();
+    }
+    all.onchange=()=>{
+      entries.forEach((item,i)=>{
+        if(item.blocked)return;
+        item.touched=true;item.checked=all.checked;
+        list.children[i].firstChild.checked=all.checked;
+      });
+      counts();
+    };
+    list.onchange=e=>{
+      const item=entries[e.target.dataset.row];
+      if(item){item.touched=true;item.checked=e.target.checked;counts();}
+    };
+    lookup.onclick=async()=>{
+      if(pending){pending.abort();return;}
+      const controller=pending=new AbortController();
+      const todo=entries.filter(needsLookup);
+      lookup.textContent='Parar busca';counts();
+      let i=0;
+      for(const item of todo){
+        if(controller.signal.aborted)break;
+        status.textContent='Consultando ISBN '+(++i)+' de '+todo.length+'…';
+        try{
+          const hit=await BookImport.lookup(item.book.isbn,controller.signal);
+          if(controller.signal.aborted)break;
+          for(const [k,v] of Object.entries(hit.book)) if(v && !item.book[k]) item.book[k]=v;
+          item.issue='';
+        }catch(e){if(!controller.signal.aborted)item.issue=e.message;}
+        if(i<todo.length && !controller.signal.aborted)await new Promise(done=>setTimeout(done,400));
+      }
+      pending=null;
+      if(o.isConnected)draw();
+    };
+    apply.onclick=()=>{
+      if(pending || !o.isConnected)return;
+      if(sincOcupado){status.textContent='Aguarde o fim da sincronização e tente novamente.';return;}
+      if(before!==dataUpdatedAt || !checarLoja() || salvamentoFalhou){
+        status.textContent='A estante mudou ou não pôde ser salva. Feche a prévia e confira o acervo antes de tentar novamente.';return;
+      }
+      const chosen=entries.filter(item=>item.checked && !item.blocked);
+      if(!chosen.length)return;
+      if(!guardarRecuperacao()){status.textContent='Sem espaço para a cópia de segurança. Nenhum livro foi adicionado.';return;}
+      const now=new Date().toISOString(), prior=books, ids=new Set(books.map(b=>b.id));
+      const added=chosen.map(item=>{
+        const b=normalize({addedAt:now,...item.book});
+        while(ids.has(b.id))b.id=uid();
+        ids.add(b.id);return b;
+      });
+      books=prior.concat(added);
+      dataUpdatedAt=marcaNova();
+      if(!persist()){
+        books=prior;dataUpdatedAt=before;
+        status.textContent='Não foi possível salvar. O acervo anterior foi mantido.';return;
+      }
+      closeModal();refreshAuthorOptions();renderHero();renderTable();agendarEnvio();
+      notificar(added.length===1?'1 livro adicionado.':added.length+' livros adicionados.');
+    };
+    try{
+      if(file.size>5*1024*1024)throw Error('Selecione um CSV de até 5 MB.');
+      const bytes=await file.arrayBuffer();
+      if(!o.isConnected)return;
+      let text;
+      try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+      catch{text=new TextDecoder('windows-1252').decode(bytes);}
+      entries=BookImport.parse(text);
+      draw();
+    }catch(e){status.textContent=e.message || 'Não foi possível ler o CSV.';}
+  }
+
   // ---- export / import ----
-  function downloadJson(data, filename){
-    var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  function downloadCSV(data, filename){
+    const list=listaPayload(data);
+    if(!listaValida(list))throw Error('Acervo inválido.');
+    const csv=BookImport.serialize(list.map(b=>({...b,addedAt:addedDate(b)})),data.prefs);
+    var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
     var url=URL.createObjectURL(blob);
     var a=document.createElement('a'); a.href=url; a.download=filename;
     document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
@@ -2314,16 +2521,14 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     var d=new Date(), p=function(n){ return (n<10?'0':'')+n; };
     return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
   }
-  function doExport(){ downloadJson(backupPayload(),'minha-biblioteca-'+stamp()+'.json'); }
-  function doImport(file){
-    var reader=new FileReader();
-    reader.onerror=function(){alert('Não foi possível ler o arquivo.');};
-    reader.onload=function(){
-      var p;
-      try{p=JSON.parse(reader.result);}catch(e){alert('Arquivo inválido: selecione um backup JSON.');return;}
-      aplicarBackup(p);
-    };
-    reader.readAsText(file);
+  function doExport(){ downloadCSV(backupPayload(),'minha-biblioteca-'+stamp()+'.csv'); }
+  async function restoreCSV(file){
+    const initial=dataUpdatedAt;
+    try{
+      const backup=BookImport.parse(await file.text(),true);
+      if(modalOpen() || initial!==dataUpdatedAt || editProgId!==null)throw Error('A estante mudou. Confira os dados e tente novamente.');
+      aplicarBackup(backup);
+    }catch(e){alert('Confira o backup CSV. '+e.message);}
   }
 
   function findBook(id){ for(var i=0;i<books.length;i++){ if(books[i].id===id) return books[i]; } return null; }
@@ -2385,18 +2590,20 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
           +'<button data-v="autor" aria-pressed="false">'+svg(IC.autor,15)+' Por autor</button>'
         +'</div>'
         +'<div class="viewbar-right">'
+          +'<button type="button" class="btn-ghost sm" id="sortAdded" aria-pressed="false">Data de adição</button>'
           +'<button class="icon-toggle" id="tema" title="Modo escuro" aria-label="Modo escuro"></button>'
         +'</div>'
       +'</div>'
       +'<div class="toolbar" id="toolbar">'
         +'<div class="search suite-list-search" role="search"><span style="display:inline-flex;opacity:.5">'+svg(IC.search,15)+'</span>'
-          +'<input id="q" type="search" aria-label="Buscar livros" autocomplete="off" placeholder="Buscar por título, autor, gênero ou edição…">'
+          +'<input id="q" type="search" aria-label="Buscar livros" autocomplete="off" placeholder="Buscar título, autor ou ISBN…">'
           +'<button type="button" class="clear-x suite-list-clear-button" id="clearx" aria-label="Limpar busca" style="display:none">'+svg(IC.x,13)+'</button></div>'
         +'<select class="tool-select compact suite-list-control" id="fauthor" title="Filtrar por autor" aria-label="Filtrar por autor"><option value="">Todos os autores</option></select>'
         +'<div class="tool-right">'
           +'<button class="btn-wine" id="add">'+svg(IC.plus,15)+' Adicionar livro</button>'
         +'</div>'
-        +'<input type="file" id="impfile" accept="application/json,.json" style="display:none">'
+        +'<input type="file" id="csvfile" accept=".csv,text/csv" hidden>'
+        +'<input type="file" id="impfile" accept=".csv,text/csv" style="display:none">'
       +'</div>'
       +'<div class="tagbar" id="tagbar"></div>'
       +'<div id="activefilters" class="activefilters suite-list-summary" hidden><span id="filtercount" role="status" aria-live="polite"></span><button type="button" id="clearfilters" class="clear-all suite-list-reset">'+svg(IC.x,12)+' Limpar filtros</button></div>'
@@ -2439,6 +2646,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       if(autor){ sortKey='author'; sortDir='asc'; openFilterCol=null; }
       pintarView(); renderTable();
     });
+    document.getElementById('sortAdded').addEventListener('click',function(){sortBooks('addedAt');});
     temaBtn.addEventListener('click', alternarTema);
     tagbar.addEventListener('click', function(e){
       var lc=e.target.closest('[data-tagclear]');
@@ -2449,12 +2657,13 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       renderStats(); renderTable();
     });
     // Importar, exportar e instalar ficam dentro de Configurações.
-    importFile.addEventListener('change', function(){ if(importFile.files && importFile.files[0]){ doImport(importFile.files[0]); importFile.value=''; } });
+    document.getElementById('csvfile').addEventListener('change',function(){const file=this.files[0];this.value='';if(file)previewCSV(file);});
+    importFile.addEventListener('change', function(){ if(importFile.files && importFile.files[0]){ restoreCSV(importFile.files[0]); importFile.value=''; } });
     document.getElementById('add').addEventListener('click', function(){ openModal(null); });
     document.getElementById('clearfilters').addEventListener('click',function(){clearFilters();fAuthorSel.focus({preventScroll:true});});
     document.getElementById('reloadversion').addEventListener('click',function(){if(salvamentoFalhou){alert('Exporte um backup antes de atualizar.');return;}if(modalOpen()||document.getElementById('cfgoverlay')||editProgId!==null){alert('Finalize a edição antes de atualizar.');return;}location.reload();});
     document.getElementById('exportwarning').addEventListener('click',doExport);
-    document.getElementById('exportoriginal').addEventListener('click',function(){var a=document.createElement('a'),url=URL.createObjectURL(new Blob([rawLocal||''],{type:'application/json'}));a.href=url;a.download='estante-original-'+stamp()+'.json';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);});
+    document.getElementById('exportoriginal').addEventListener('click',function(){var a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\uFEFF'+BookImport.line(['Cópia original para recuperação'])+BookImport.line([rawLocal||''])],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='estante-original-'+stamp()+'.csv';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);});
     document.getElementById('undodel').addEventListener('click',function(){if(!undoBook)return;var b=undoBook;limparDesfazer();if(!findBook(b.id)){books.push(b);onMutation();notificar('Livro restaurado.');}});
 
     hero.addEventListener('click', function(e){
@@ -2471,7 +2680,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       var act=el.getAttribute('data-act');
       var id=el.getAttribute('data-id');
       if(act==='prog'){ e.stopPropagation(); editProgId=id; openMenuId=null; confirmId=null; openFilterCol=null; renderTable(); return; }
-      if(act==='sort'){ var k=el.getAttribute('data-k'); if(sortKey===k){ sortDir=(sortDir==='asc'?'desc':'asc'); } else { sortKey=k; sortDir='asc'; } openFilterCol=null; openMenuId=null; confirmId=null; renderTable(); return; }
+      if(act==='sort'){sortBooks(el.getAttribute('data-k'));return;}
       if(act==='filtermenu'){ e.stopPropagation(); var col=el.getAttribute('data-col'); openFilterCol=(openFilterCol===col?null:col); openMenuId=null; confirmId=null; renderTable(); return; }
       if(act==='togglefilter'){ e.stopPropagation(); var c=el.getAttribute('data-col'), val=el.getAttribute('data-val'); var arr=(c==='status')?fStatus:fCats; var j=arr.indexOf(val); if(j>=0) arr.splice(j,1); else arr.push(val); renderStats(); renderTable(); return; }
       if(act==='clearcol'){ e.stopPropagation(); var c2=el.getAttribute('data-col'); if(c2==='status') fStatus=[]; else fCats=[]; renderStats(); renderTable(); return; }
@@ -2479,7 +2688,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       if(act==='clearall'){ clearFilters(); fAuthorSel.focus({preventScroll:true}); return; }
       if(act==='notes'){var bn=findBook(id);if(bn)abrirNotas(bn);return;}
       if(act==='newbook'){openModal(null);return;}
-      if(act==='importbackup'){importFile.click();return;}
+      if(act==='importcsv'){document.getElementById('csvfile').click();return;}
       if(act==='edit'){ var be=findBook(id); if(be) openModal(be); return; }
       if(act==='del'){ e.stopPropagation(); confirmId=id; openMenuId=null; openFilterCol=null; renderTable(); return; }
       if(act==='confirmdel'){ e.stopPropagation(); var removido=findBook(id); books=books.filter(function(b){ return b.id!==id; }); confirmId=null; onMutation(); if(removido)notificar('Livro removido.',removido); return; }
