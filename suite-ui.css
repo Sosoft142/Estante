@@ -499,7 +499,7 @@ html[data-suite-components] :is(.suite-editor .modal-foot,.suite-editor .modal-f
   gap:8px;flex-wrap:wrap;min-width:0;
 }
 html[data-suite-components] :is(.suite-editor .modal-foot,.suite-editor .modal-f,#main .form-actions,#main .quick-actions) button {
-  min-width:0;max-width:100%;min-height:44px;line-height:1.35;border-radius:12px;
+  min-width:0;max-width:100%;min-height:var(--suite-control-height,46px);line-height:1.35;border-radius:12px;
   overflow-wrap:anywhere;white-space:normal;box-sizing:border-box;
 }
 html[data-suite-components] :is(.suite-editor .modal-head,.suite-editor .modal-h) :is(h2,h3) {line-height:1.3;letter-spacing:-.015em}
@@ -516,7 +516,7 @@ html[data-suite-components] [data-suite-nav] button[data-v][aria-pressed=true] {
 html[data-suite-components] .suite-list-search:focus-within {
   box-shadow:0 0 0 2px color-mix(in srgb,var(--suite-focus) 14%,transparent);
 }
-@media(pointer:coarse) {
+@media(max-width:650px),(pointer:coarse) {
   html[data-suite-components] [data-suite-nav] button[data-v] {min-height:44px}
   html[data-suite-components] :is(.suite-editor .modal-foot,.suite-editor .modal-f,#main .form-actions,#main .quick-actions) button {min-height:48px}
 }
