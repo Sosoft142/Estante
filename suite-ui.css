@@ -1,4 +1,4 @@
-/* Suite Retomar — versão 1.5.0. Composição compartilhada; cores locais por variáveis. */
+/* Suite Retomar — versão 1.6.0. Composição compartilhada; cores locais por variáveis. */
 .app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:0 0 8px;padding:0 4px}
 .app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .app-shortcuts a:active{background:rgba(125,135,145,.22)}
@@ -472,3 +472,56 @@ html[data-suite-components="silhuetta"] .history-filter-status {
   min-width:0;
 }
 html[data-suite-components="silhuetta"] .history-filter-status .history-summary {flex:1 1 auto}
+
+/* Etapas 6–8 — formulários, navegação e acabamento. As cores e tipos
+   tipográficos continuam definidos por cada app; nenhum controle muda de função. */
+html[data-suite-components] {
+  --suite-error-ink:#a23b45;
+  --suite-error-ring:rgba(176,72,82,.20);
+}
+html[data-suite-components] .app.dark {--suite-error-ink:#ffb9c2}
+html[data-suite-components] :is(.field,.fld) :is(input,select,textarea):focus {
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--suite-focus) 14%,transparent);
+}
+html[data-suite-components] :is(.suite-editor,#main form) :is(.field,.fld) :is(input,select,textarea)[aria-invalid=true] {
+  border-color:var(--suite-error-ink);box-shadow:0 0 0 2px var(--suite-error-ring);
+}
+html[data-suite-components] .suite-field-error {
+  display:block;color:var(--suite-error-ink);font-size:12.5px;line-height:1.45;
+  margin:5px 0 0;overflow-wrap:anywhere;
+}
+html[data-suite-components] .suite-field-error[hidden] {display:none!important}
+html[data-suite-components] :is(.suite-editor,#main form) :is(.field,.fld)>label {
+  line-height:1.4;font-size:13px;font-weight:600;
+}
+html[data-suite-components] :is(.suite-editor,#main form) :is(.hint,.help-mini,.field-help) {line-height:1.5;overflow-wrap:anywhere}
+html[data-suite-components] :is(.suite-editor .modal-foot,.suite-editor .modal-f,#main .form-actions,#main .quick-actions) {
+  gap:8px;flex-wrap:wrap;min-width:0;
+}
+html[data-suite-components] :is(.suite-editor .modal-foot,.suite-editor .modal-f,#main .form-actions,#main .quick-actions) button {
+  min-width:0;max-width:100%;min-height:44px;line-height:1.35;border-radius:12px;
+  overflow-wrap:anywhere;white-space:normal;box-sizing:border-box;
+}
+html[data-suite-components] :is(.suite-editor .modal-head,.suite-editor .modal-h) :is(h2,h3) {line-height:1.3;letter-spacing:-.015em}
+html[data-suite-components] :is(.suite-editor .modal-foot,.suite-editor .modal-f,#main .form-actions,#main .quick-actions) button:focus-visible,
+html[data-suite-components] :is([data-suite-nav],.tabs,.pnav,.measurement-tabs) button:focus-visible {
+  outline:2px solid var(--suite-focus);outline-offset:2px;
+}
+html[data-suite-components] [data-suite-nav] button[data-v] {
+  box-sizing:border-box;min-height:36px;height:auto;min-width:0;
+  white-space:normal;line-height:1.35;gap:6px;
+}
+html[data-suite-components] [data-suite-nav] button[data-v]>svg {width:16px;height:16px;flex:none}
+html[data-suite-components] [data-suite-nav] button[data-v][aria-pressed=true] {font-weight:600}
+html[data-suite-components] .suite-list-search:focus-within {
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--suite-focus) 14%,transparent);
+}
+@media(pointer:coarse) {
+  html[data-suite-components] [data-suite-nav] button[data-v] {min-height:44px}
+  html[data-suite-components] :is(.suite-editor .modal-foot,.suite-editor .modal-f,#main .form-actions,#main .quick-actions) button {min-height:48px}
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-suite-components] :is([data-suite-nav],.tabs,.pnav,.measurement-tabs) button {
+    scroll-behavior:auto;transition:none!important;animation:none!important;
+  }
+}

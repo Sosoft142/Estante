@@ -1,4 +1,4 @@
-/* Suite Retomar — interface 1.5.0 */
+/* Suite Retomar — interface 1.6.0 */
 (function(root){
 function createInstallPanel(headingTag){
   var pending=null, phase='waiting', epoch=0;
@@ -171,7 +171,7 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recove
    // Estante já tem confirmação específica no fechamento de livro.
    const autoSaved=document.documentElement.dataset.suiteBack==='leituras'&&!!o.querySelector('.settings-dialog');
    const credentialDraft=root.RetomarSuite.hasCredentialDraft(o);
-   if(dirty&&!isBook&&!autoSaved&&!credentialDraft&&!confirm('Descartar as alterações não salvas?')){history.pushState({...history.state,[key]:session},'');fromBack=false;return}
+   if(dirty&&!isBook&&!autoSaved&&!credentialDraft&&!root.RetomarSuite.tracksFormDraft(o)&&!confirm('Descartar as alterações não salvas?')){history.pushState({...history.state,[key]:session},'');fromBack=false;return}
    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
    queueMicrotask(()=>{fromBack=false;const remain=top();if(remain){history.pushState({...history.state,[key]:session},'');active=remain}else{active=null;dirtyBase=null}});
   });
@@ -207,4 +207,91 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recove
  function resultCount(shown,total,singular,plural){return shown+' de '+total+' '+(total===1?singular:plural)}
  function setResultCount(element,text){if(element&&element.textContent!==text)element.textContent=text}
  root.RetomarSuite=Object.assign(root.RetomarSuite||{},{normalizeSearch,resultCount,setResultCount});
+})(globalThis);
+
+/* Compatibilidade com os editores locais: erros associados ao próprio campo,
+   rascunhos somente em memória e navegação sem interceptar o sistema. */
+(function(root){
+ const drafts=new WeakMap(),fieldErrors=new WeakMap(),navigationAnimations=new WeakMap();
+ let fieldErrorSequence=0;
+ function snapshotForm(scope){
+  return JSON.stringify([...scope.querySelectorAll('input:not([type=file],[type=password]),select,textarea,[role="radio"][aria-checked],button[aria-pressed]')].map(el=>{
+   if(el.matches('input,select,textarea')){
+    const value=el.type==='checkbox'||el.type==='radio'?el.checked:el.multiple?[...el.selectedOptions].map(x=>x.value):el.value;
+    return [el.id||el.name||el.type,value];
+   }
+   return [el.getAttribute('data-color')??el.getAttribute('data-kind')??el.getAttribute('data-modo')??el.getAttribute('data-dia')??el.textContent.trim(),el.getAttribute('aria-checked')??el.getAttribute('aria-pressed')];
+  }));
+ }
+ function trackFormDraft(scope){if(scope)drafts.set(scope,snapshotForm(scope))}
+ function tracksFormDraft(scope){return !!scope&&drafts.has(scope)}
+ function hasFormDraft(scope){return tracksFormDraft(scope)&&drafts.get(scope)!==snapshotForm(scope)}
+ function confirmFormDiscard(scope){return !hasFormDraft(scope)||confirm('Descartar as alterações não salvas?')}
+ function clearFieldError(field){
+  const record=fieldErrors.get(field);if(!record)return;
+  field.removeAttribute('aria-invalid');field.classList.remove('invalid');
+  if(record.created)record.hint.remove();else{record.hint.hidden=true;record.hint.style.display='none';}
+  if(record.addedDescription){
+   const ids=(field.getAttribute('aria-describedby')||'').split(/\s+/).filter(x=>x&&x!==record.hint.id);
+   if(ids.length)field.setAttribute('aria-describedby',ids.join(' '));else field.removeAttribute('aria-describedby');
+  }
+  fieldErrors.delete(field);field.removeEventListener('input',clearOnEdit);field.removeEventListener('change',clearOnEdit);
+ }
+ function clearOnEdit(event){clearFieldError(event.currentTarget)}
+ function setFieldError(field,message,{hintId,focus=true}={}){
+  if(!field)return false;
+  const old=fieldErrors.get(field);
+  if(old){old.hint.textContent=message;if(focus)field.focus();return false;}
+  const parent=field.closest('.field,.fld')||field.parentElement;
+  if(!parent)return false;
+  let hint=hintId&&document.getElementById(hintId),created=!hint;
+  if(!hint){hint=document.createElement('span');hint.id='suite-field-error-'+(++fieldErrorSequence);parent.appendChild(hint);}
+  hint.classList.add('suite-field-error');hint.setAttribute('role','alert');hint.textContent=message;
+  hint.hidden=false;hint.style.display='';field.setAttribute('aria-invalid','true');field.classList.add('invalid');
+  const ids=(field.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean),addedDescription=!ids.includes(hint.id);
+  if(addedDescription)field.setAttribute('aria-describedby',[...ids,hint.id].join(' '));
+  fieldErrors.set(field,{hint,created,addedDescription});
+  field.addEventListener('input',clearOnEdit);field.addEventListener('change',clearOnEdit);
+  if(focus)field.focus();return false;
+ }
+ function nativeFieldMessage(field){
+  const v=field.validity;
+  if(v.valueMissing)return 'Preencha este campo.';
+  if(v.badInput)return 'Informe um valor válido.';
+  if(v.rangeUnderflow)return 'Informe um valor igual ou maior que '+field.min+'.';
+  if(v.rangeOverflow)return 'Informe um valor igual ou menor que '+field.max+'.';
+  if(v.stepMismatch)return 'Informe um valor compatível com o intervalo permitido.';
+  if(v.typeMismatch)return 'Confira o formato deste campo.';
+  return field.validationMessage||'Confira este campo.';
+ }
+ function handleNativeInvalid(event){const field=event.target;if(field.matches?.('input,select,textarea')&&field.closest('.field,.fld'))setFieldError(field,nativeFieldMessage(field),{focus:false})}
+ function isSubmitShortcut(event){
+  return event.key==='Enter'&&!event.isComposing&&event.keyCode!==229&&event.target?.matches?.('input:not([type=checkbox],[type=radio],[type=file],[type=color],[type=range],[type=button],[type=submit],[type=reset],[type=date],[type=time],[type=datetime-local],[type=month],[type=week],[list])');
+ }
+ function bindDirectionalGroup(group,selector){
+  if(!group)return;
+  group.addEventListener('keydown',event=>{
+   if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
+   const items=[...group.querySelectorAll(selector)].filter(root.RetomarSuite.visibleControl||((x)=>!x.hidden&&x.getClientRects().length&&!x.disabled));
+   const index=items.indexOf(event.target);if(index<0||items.length<2)return;
+   const next=event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowRight'?1:-1)+items.length)%items.length;
+   event.preventDefault();items[next].focus({preventScroll:true});items[next].click();
+  });
+ }
+ function gestureBlocked(target,surface){
+  if(!target?.closest)return true;
+  if(target.closest('input,textarea,select,label,[contenteditable]:not([contenteditable="false"]),[role=slider],[data-no-swipe],.pnav,.cmp-matrix,.table-wrap,canvas'))return true;
+  if((root.getSelection?.()?.toString()||'').trim())return true;
+  for(let el=target;el&&el!==surface;el=el.parentElement){
+   if(el.scrollWidth>el.clientWidth+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowX))return true;
+  }
+  return false;
+ }
+ function animateView(element){
+  if(!element||typeof element.animate!=='function'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  navigationAnimations.get(element)?.cancel();
+  const animation=element.animate([{opacity:.84,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'ease-out'});
+  navigationAnimations.set(element,animation);animation.finished.catch(()=>{}).then(()=>{if(navigationAnimations.get(element)===animation)navigationAnimations.delete(element)});
+ }
+ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{trackFormDraft,tracksFormDraft,hasFormDraft,confirmFormDiscard,setFieldError,clearFieldError,handleNativeInvalid,isSubmitShortcut,bindDirectionalGroup,gestureBlocked,animateView});
 })(globalThis);
