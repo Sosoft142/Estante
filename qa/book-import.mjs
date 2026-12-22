@@ -32,8 +32,9 @@ export async function testImport(browser,origin){
     await page.click('#cfgCSV');
     await (await chooser).setFiles(csv);
     await page.waitForSelector('.csv-row');
-    assert.equal(await page.locator('.csv-row input:checked').count(),1);
-    assert.equal(await page.locator('.csv-row input:disabled').count(),2);
+    assert.equal(await page.locator('.csv-row [data-row]:checked').count(),1);
+    assert.equal(await page.locator('.csv-row [data-row]:disabled').count(),3);
+    assert.equal(await page.locator('.csv-row[data-conflict]').count(),1);
     await page.click('#applyCSV');
     const saved=await read();
     assert.equal(saved.length,2);
@@ -47,7 +48,7 @@ export async function testImport(browser,origin){
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('minha-estante:recuperacao')).d.length),1);
     await page.setInputFiles('#csvfile',csv);
     await page.waitForSelector('.csv-row');
-    assert.equal(await page.locator('.csv-row input:checked').count(),0);
+    assert.equal(await page.locator('.csv-row [data-row]:checked').count(),0);
     await page.click('#overlay [data-cancel]');
     await page.click('#add');
     await page.fill('#m_isbn','0-306-40615-2');
@@ -77,7 +78,7 @@ export async function testImport(browser,origin){
     await page.evaluate(k=>localStorage.removeItem(k),key);
     await page.reload();
     await page.setInputFiles('#csvfile',backup);
-    await page.waitForSelector('.csv-row input:checked');
+    await page.waitForSelector('.csv-row [data-row]:checked');
     await page.click('#applyCSV');
     assert.deepEqual(await read(),prior);
     await page.evaluate(k=>localStorage.removeItem(k),key);
@@ -96,6 +97,37 @@ export async function testImport(browser,origin){
     await page.click('#findCSV');
     await page.click('#applyCSV');
     assert.equal((await read())[0].title,'Novo livro');
+    // Mesmo ISBN, nova descrição. A prévia deve manter o histórico local.
+    const old={...(await read())[0],notes:'Nota pessoal',pagesRead:62,status:'lendo'};
+    await page.evaluate(({k,b})=>localStorage.setItem(k,JSON.stringify({v:3,books:[b],updatedAt:'2025-01-02T12:00:00Z'})),{k:key,b:old});
+    await page.reload();
+    const merge={name:'revisao.csv',mimeType:'text/csv',buffer:Buffer.from(
+      'Título;ISBN;Gênero;Páginas;Notas;Data de adição;Status;Páginas lidas\n'+
+      'Título corrigido;0-306-40615-2;Ensaio;301;Outra nota;2021-06-01T12:00:00Z;lido;301\n')};
+    await page.setInputFiles('#csvfile',merge);
+    await page.waitForSelector('.csv-row');
+    assert.equal(await page.innerText('#csvCount'),'0 para adicionar · 1 para atualizar');
+    await page.click('#csvReview');
+    await page.click('.csv-row summary');
+    assert.equal(await page.locator('[data-change]:checked').count(),1);
+    await page.check('#csvReplace');
+    assert.equal(await page.locator('[data-change]:checked').count(),3);
+    await page.uncheck('[aria-label="Usar Páginas do CSV"]');
+    assert.equal(await page.evaluate(()=>document.querySelector('#csvReplace').indeterminate),true);
+    await page.click('#overlay [data-cancel]');
+    assert.deepEqual(await read(),[old]);
+    await page.setInputFiles('#csvfile',merge);
+    await page.click('#applyCSV');
+    const filled={...old,genre:'Ensaio'};
+    assert.deepEqual(await read(),[filled]);
+    await page.setInputFiles('#csvfile',merge);
+    await page.waitForSelector('.csv-row');
+    assert.ok(await page.isDisabled('#applyCSV'));
+    await page.check('#csvReplace');
+    await page.click('#applyCSV');
+    await page.reload();
+    assert.deepEqual(await read(),[{...filled,title:'Título corrigido',pages:301}]);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('minha-estante:recuperacao')).d),[filled]);
     assert.deepEqual(errors,[]);
     await context.close();
     console.log('PASS: CSV, ISBN e data de adição em '+width+'px');

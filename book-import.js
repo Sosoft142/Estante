@@ -15,6 +15,7 @@
     return s.length===12 || +s[12]===check ? base+check : '';
   }
   const aliases = {
+    id:'ID da estante',
     title:'título|titulo do livro|nome do livro|livro|title|nome', subtitle:'subtítulo|subtitle',
     author:'autor|autores|autoria|author|authors|autor a|autor es',
     isbn:'isbn|isbn13|isbn 13|ean|código de barras', isbn10:'isbn10|isbn 10',
@@ -126,10 +127,13 @@
       const book={title:[r.title,r.subtitle].filter(Boolean).join(': '),author:r.author||'',isbn:isbn(raw),
         genre:r.genre||'',category:r.category||'',status:'nao_lido'};
       const result={book,line:index+2,error:'',raw};
+      if(r.id){
+        if(/^[A-Za-z0-9_.:-]{1,160}$/.test(r.id))book.id=r.id;
+        else result.error='ID da estante inválido';
+      }
       if(native){
-        book.id=r.id;
         book.addedAt=timestamp(r.addedAt);
-        if(!r.id || !/^[A-Za-z0-9_.:-]{1,160}$/.test(r.id) || !r.title?.trim() || cells.length!==fields.length) result.error='Registro incompleto';
+        if(!book.id || !r.title?.trim() || cells.length!==fields.length) result.error='Registro incompleto';
       }
       if(r.addedAt){
         book.addedAt=timestamp(r.addedAt);
@@ -174,26 +178,95 @@
     return {d,prefs:readPrefs(rows.find(r=>r.at(-1))?.at(-1))};
   }
 
-  // ISBN identifica a edição. Título e autoria são indícios para registros antigos.
-  function classify(entries,books){
-    const seen=new Set(), ids=new Set(), titles=new Map();
-    function remember(b) {
-      const id=isbn(b.isbn), title=key(b.title.split(':')[0]);
-      if(id) seen.add(id);
-      if(b.id) ids.add(b.id);
-      if(!title) return;
-      if(!titles.has(title)) titles.set(title,new Set());
-      titles.get(title).add(key(b.author));
+  const fields = {
+    title:'Título', author:'Autoria', isbn:'ISBN', year:'Ano original',
+    edition:'Editora e edição', category:'Categoria', genre:'Gênero', pages:'Páginas',
+    notes:'Notas', addedAt:'Data de adição'
+  };
+  const empty = v=>v==null || (typeof v==='string' && !v.trim());
+  function differences(local,incoming){
+    const changes=[];
+    // Estado de leitura e páginas lidas sempre pertencem à estante.
+    for(const [field,label] of Object.entries(fields)){
+      const from=local[field], to=incoming[field];
+      if(empty(to) || from===to || (field==='pages' && to===0))continue;
+      if(field==='addedAt' && Date.parse(from)===Date.parse(to))continue;
+      const conflict=!empty(from) && !(field==='pages' && from===0);
+      const personal=field==='notes' || field==='addedAt';
+      // normalize() limitaria o progresso ou alteraria as páginas lidas de um livro concluído.
+      const locked=field==='pages' && (local.pagesRead>to || (local.status==='lido' && local.pagesRead>0));
+      changes.push({field,label,from,to,conflict,personal,locked,selected:!conflict && !locked});
     }
-    books.forEach(remember);
+    return changes;
+  }
+  function patch(item){
+    return Object.fromEntries(item.changes.filter(c=>!c.locked && c.selected).map(c=>[c.field,c.to]));
+  }
+  // Índices do acervo ficam separados das reservas feitas nesta prévia.
+  function classify(entries,books){
+    const ids=new Map(), codes=new Map(), titles=new Map(), pairs=new Map();
+    const usedIds=new Set(),usedCodes=new Set(),targets=new Set(),newPairs=new Map();
+    const pair=b=>key(b.title)+'|'+key(b.author);
+    function index(map,k,b){
+      if(k)map.set(k,map.has(k)?null:b); // null sinaliza mais de um candidato
+    }
+    for(const b of books){
+      index(ids,b.id,b);index(codes,isbn(b.isbn),b);
+      index(titles,key(b.title),b);
+      if(key(b.author))index(pairs,pair(b),b);
+    }
     for(const item of entries){
-      const b=item.book, id=b.isbn, authors=titles.get(key(b.title.split(':')[0])), name=key(b.author);
-      item.blocked=item.error || (ids.has(b.id)?'Livro já cadastrado':id && seen.has(id)?'ISBN repetido':!b.title?'Falta identificar o livro':'');
-      item.needsTitle=!item.error && !b.title && !seen.has(id) && !ids.has(b.id);
-      item.similar=!item.blocked && !!authors && (!name || authors.has('') || authors.has(name));
-      if(!item.blocked) remember(b);
+      const b=item.book, code=b.isbn, title=key(b.title), identity=pair(b);
+      const byId=b.id?ids.get(b.id):undefined, byISBN=code?codes.get(code):undefined;
+      Object.assign(item,{blocked:item.error||'',similar:false,needsTitle:false,target:null,changes:[],match:''});
+      if(item.blocked)continue;
+      if(usedIds.has(b.id) || usedCodes.has(code)){
+        item.blocked='Repetido no CSV';continue;
+      }
+      if(byId && byISBN && byId!==byISBN){
+        item.blocked='O ID e o ISBN apontam para livros diferentes. Confira o arquivo.';continue;
+      }
+      if(byId===null || byISBN===null){
+        item.blocked='Mais de um cadastro com este identificador. Confira a estante.';continue;
+      }
+      let local=byId||byISBN;
+      if(local)item.match=byId?'ID da estante':'ISBN';
+      // Sem identificadores comuns, exigir título completo e autoria únicos.
+      // Outro ISBN pode representar uma edição legítima da mesma obra.
+      if(!local && title){
+        const candidate=pairs.get(identity);
+        if(candidate && !(code && candidate.isbn)){
+          local=candidate;item.match='Título e autoria';
+        }else if(candidate===null && !code){
+          item.blocked='Há várias edições. Informe o ISBN ou o ID da estante.';continue;
+        }else if(titles.has(title)){
+          const other=titles.get(title);
+          item.similar=!other || !key(b.author) || !key(other.author) || !!candidate;
+        }
+      }
+      if(local){
+        if(targets.has(local.id)){item.blocked='Outro registro do CSV já corresponde a este livro';continue;}
+        item.target=local;
+        item.changes=differences(local,b);
+        if(!item.changes.length)item.blocked='Sem alterações';
+        else if(item.changes.every(c=>c.locked))item.blocked='Progresso protegido';
+        if(!item.blocked)targets.add(local.id);
+      }else if(!b.title){
+        item.needsTitle=true;item.blocked='Falta identificar o livro';continue;
+      }else{
+        if(newPairs.has(identity) && (!code || !newPairs.get(identity))){
+          item.blocked='Título e autoria repetidos no CSV';continue;
+        }
+        if(newPairs.has(identity))item.similar=true;
+        newPairs.set(identity,code);
+      }
+      if(!item.blocked){
+        if(b.id)usedIds.add(b.id);
+        if(code)usedCodes.add(code);
+      }
     }
   }
+
   function details(title,subtitle,authors,publisher,date,pages){
     if(typeof title!=='string' || !title.trim()) return null;
     const list=Array.isArray(authors)?authors:[authors];
@@ -236,7 +309,7 @@
     }
     throw Error(responded?'ISBN não encontrado. Confira o código ou preencha manualmente.':'Não foi possível consultar os catálogos. Tente novamente ou preencha manualmente.');
   }
-  const api={isbn,parse,classify,lookup,serialize,line};
+  const api={isbn,parse,classify,patch,lookup,serialize,line};
   if(typeof module!=='undefined') module.exports=api;
   else root.BookImport=api;
 })(globalThis);

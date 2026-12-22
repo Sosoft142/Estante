@@ -46,6 +46,41 @@ async function runTests(html){
   await test('Receber manualmente com dados locais pendentes cria conflito',async()=>{let {a}=fixture({[k]:raw([b()])});a.load();a.gravarToken('falso');a.gravarGistId('gist');a.gravarSincronizado('base');a.setSyncMocks(()=>Promise.resolve({updatedAt:'remoto',d:[b({title:'Remoto'})]}),()=>Promise.reject(Error('envio inesperado')));await a.trazer(null,false);equal(a.state().sincEstado,'conflito');equal(a.getBooks()[0].title,b().title);});
   await test('Snapshot sincronizado não é modificado por edição posterior',()=>{let {a}=fixture();a.setBooks([b()]);a.setPrefs({cfg:{acento:'vinho',oculto:{chips:true}}});let p=a.payload();a.getBooks()[0].title='Mudado';a.setConfig({acento:'oliva',oculto:{}});equal(p.d[0].title,b().title);equal(p.prefs.cfg.acento,'vinho');});
   await test('Progresso lido normaliza 100% e preserva inteiro',()=>{let {a}=fixture();const livro=a.normalize(b({status:'lido',pagesRead:12}));equal(livro.pagesRead,100);equal(a.readPct(livro.pages,livro.pagesRead),100);});
+  const csv=require('../book-import.js');
+  function preview(text,books){
+    const entries=csv.parse(text);
+    csv.classify(entries,books);
+    return entries;
+  }
+  await test('CSV parcial reconhece o ID, mesmo com correção de título e autoria',()=>{
+    const [row]=preview('ID da estante;Título;Autoria;Ano original;Notas\nlivro-1;Sociologia;Ana;1998;', [b({notes:'Pessoal'})]);
+    equal(row.target.id,'livro-1');
+    equal(csv.patch(row),{year:1998});
+    row.changes.find(c=>c.field==='author').selected=true;
+    equal(csv.patch(row),{author:'Ana',year:1998});
+  });
+  await test('CSV reconhece título e autoria únicos e compara ISBN-10 com ISBN-13',()=>{
+    const [row]=preview('Título;Autoria;ISBN\nIntroducao a Sociologia;Jose;0306406152',[b()]);
+    equal(csv.patch(row),{isbn:'9780306406157'});
+    const [same]=preview('ISBN;Gênero\n0306406152;Ensaio',[b(csv.patch(row))]);
+    equal(same.target.id,'livro-1');
+    equal(csv.patch(same),{genre:'Ensaio'});
+  });
+  await test('CSV separa outra edição e bloqueia correspondências ambíguas',()=>{
+    const first=b({isbn:'9780306406157'}),second=b({id:'livro-2',isbn:'9788545702870'});
+    const [edition]=preview('Título;Autor;ISBN\nIntrodução à Sociologia;José;9788545702870',[first]);
+    assert(edition.similar && !edition.target && !edition.blocked);
+    const rows=preview('ID da estante;Título;Autoria;ISBN\nlivro-1;A;B;9788545702870\n;Introdução à Sociologia;José;', [first,second]);
+    assert(rows.every(r=>r.blocked && !r.target));
+  });
+  await test('CSV só atualiza o mesmo livro uma vez por lote e respeita o progresso',()=>{
+    const rows=preview('Título;Autor;ISBN;Páginas;Gênero\nIntrodução à Sociologia;José;;10;Ensaio\nOutro;Ana;0306406152;200;Manual',[b({isbn:'9780306406157'})]);
+    assert(rows[1].blocked);
+    rows[0].changes.forEach(c=>c.selected=true);
+    equal(csv.patch(rows[0]),{genre:'Ensaio'});
+    const [done]=preview('ISBN;Páginas\n0306406152;120',[b({isbn:'9780306406157',status:'lido',pagesRead:100})]);
+    assert(done.blocked);
+  });
   return results;
 }
 
