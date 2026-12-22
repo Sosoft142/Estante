@@ -194,3 +194,6 @@ try{
 
 // A revisão de listas usa dados independentes, sem rede e sem credenciais.
 await import('./list-browser.mjs');
+
+// Formulários, navegação acessível e rascunhos usam outro navegador isolado.
+await import('./editor-navigation-browser.mjs');

@@ -1733,7 +1733,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.33';
+  var APP_VERSAO    = '0.34';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -2231,9 +2231,9 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   function statusOpts(sel){ return STATUS_ORDER.map(function(s){ return '<option value="'+s+'"'+(s===(sel||'nao_lido')?' selected':'')+'>'+STATUS[s].label+'</option>'; }).join(''); }
   function modalHtml(b,isEdit){
     var v=function(x){ return esc(x==null?'':x); };
-    return '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title">'
+    return '<div class="modal suite-editor" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title">'
       +'<div class="modal-head"><h2 id="book-dialog-title">'+(isEdit?'Editar livro':'Adicionar livro')+'</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
-      +'<div class="field"><label for="m_title">Título</label><input id="m_title" required aria-describedby="m_err" value="'+v(b.title)+'" placeholder="Ex.: Filosofia da moda"><span class="err-msg" id="m_err" style="display:none">Título obrigatório.</span></div>'
+      +'<div class="field"><label for="m_title">Título (obrigatório)</label><input id="m_title" required aria-describedby="m_err" value="'+v(b.title)+'" placeholder="Ex.: Filosofia da moda"><span class="err-msg" id="m_err" style="display:none">Título obrigatório.</span></div>'
       +'<div class="field"><label for="m_author">Autor</label><input id="m_author" value="'+v(b.author)+'" placeholder="Ex.: Georg Simmel"></div>'
       +'<div class="row-2"><div class="field"><label for="m_year">Ano (1ª publicação)</label><input id="m_year" type="number" value="'+v(b.year)+'" placeholder="Ex.: 1905"></div>'
       +'<div class="field"><label for="m_cat">Categoria</label><select id="m_cat">'+catOpts(b.category)+'</select></div></div>'
@@ -2281,19 +2281,19 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     function upd(){ var p=readPct(pg.value,pr.value); if(p!=null){ pct.style.display=''; pct.textContent='≈ '+p+'% lido'; } else { pct.style.display='none'; } }
     pg.addEventListener('input',upd); pr.addEventListener('input',upd); upd();
     var t=document.getElementById('m_title'); t.focus({preventScroll:true});
-    t.addEventListener('input', function(){ t.classList.remove('invalid'); var em=document.getElementById('m_err'); if(em) em.style.display='none'; });
+    t.addEventListener('input', function(){ RetomarSuite.clearFieldError(t); });
     overlay.addEventListener('keydown', function(e){
-      if(e.key==='Enter' && !e.isComposing && e.target && e.target.tagName==='INPUT'){ e.preventDefault(); saveModal(existing); }
+      if(RetomarSuite.isSubmitShortcut(e)){ e.preventDefault(); saveModal(existing); }
     });
   }
   function saveModal(existing){
     var g=function(id){ return document.getElementById(id); };
     var title=g('m_title').value.trim();
-    if(!title){ g('m_title').classList.add('invalid'); var em=g('m_err'); if(em) em.style.display=''; g('m_title').focus(); return; }
+    if(!title){ RetomarSuite.setFieldError(g('m_title'),'Informe o título do livro.',{hintId:'m_err'}); return; }
     var total=g('m_pages'), lidas=g('m_pagesr'), ano=g('m_year');
-    if(total.value!=='' && (inteiro(total.value)==null || num(total.value)<0)){ alert('Informe um número inteiro de páginas totais, igual ou maior que zero.'); total.focus(); return; }
-    if(lidas.value!=='' && (inteiro(lidas.value)==null || num(lidas.value)<0 || (total.value!=='' && num(lidas.value)>num(total.value)))){ alert('Páginas lidas devem ser um número inteiro entre zero e o total.'); lidas.focus(); return; }
-    if(ano.value!=='' && inteiro(ano.value)==null){ alert('Informe um ano inteiro.'); ano.focus(); return; }
+    if(total.validity?.badInput||(total.value!=='' && (inteiro(total.value)==null || num(total.value)<0))){ RetomarSuite.setFieldError(total,'Informe um número inteiro de páginas totais, igual ou maior que zero.'); return; }
+    if(lidas.validity?.badInput||(lidas.value!=='' && (inteiro(lidas.value)==null || num(lidas.value)<0 || (total.value!=='' && num(lidas.value)>num(total.value))))){ RetomarSuite.setFieldError(lidas,'Informe um número inteiro entre zero e o total de páginas.'); return; }
+    if(ano.validity?.badInput||(ano.value!=='' && inteiro(ano.value)==null)){ RetomarSuite.setFieldError(ano,'Informe um ano inteiro.'); return; }
     var data={ title:title, author:g('m_author').value.trim(), year:num(g('m_year').value),
       category:g('m_cat').value, genre:g('m_genre').value.trim(), status:g('m_status').value,
       edition:g('m_edition').value.trim(), pages:num(g('m_pages').value), pagesRead:num(g('m_pagesr').value), notes:g('m_notes').value };
@@ -2380,7 +2380,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       +'</div>'
       +'<button id="syncnotice" class="syncnotice" hidden aria-live="polite"></button>'
       +'<div class="viewbar">'
-        +'<div class="vswitch" id="vswitch" role="group" aria-label="Visualização">'
+        +'<div class="vswitch" id="vswitch" data-suite-nav role="group" aria-label="Visualização">'
           +'<button data-v="lista" aria-pressed="false">'+svg(IC.list,15)+' Lista</button>'
           +'<button data-v="autor" aria-pressed="false">'+svg(IC.autor,15)+' Por autor</button>'
         +'</div>'
@@ -2430,6 +2430,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       query=''; searchInput.value=''; applySearch(); searchInput.focus({preventScroll:true});
     });
     fAuthorSel.addEventListener('change', function(){ fAuthor=fAuthorSel.value; renderTable(); });
+    RetomarSuite.bindDirectionalGroup(vswitch,'button[data-v]');
     vswitch.addEventListener('click', function(e){
       var b=e.target.closest('[data-v]'); if(!b) return;
       var autor = (b.getAttribute('data-v')==='autor');
@@ -2527,7 +2528,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
 
     // salva antes de fechar a aba, por garantia
     // O acervo é salvo nas mutações; uma aba antiga não regrava ao fechar.
-    window.addEventListener('beforeunload',function(e){if(salvamentoFalhou){e.preventDefault();e.returnValue='';}});
+    window.addEventListener('beforeunload',function(e){var o=document.getElementById('overlay');if(salvamentoFalhou||(o&&o._initial!==undefined&&o._initial!==valoresModal(o))||RetomarSuite.hasCredentialDraft(document.getElementById('sincoverlay'))){e.preventDefault();e.returnValue='';}});
     window.addEventListener('storage',function(e){if(e.key===STORAGE_KEY && e.newValue!==rawLocal){conflitoLocal=true;salvamentoFalhou=true;atualizarAviso();definirEstado('erro','acervo alterado em outra aba');}});
     window.addEventListener('online',function(){if(mudouLocal())agendarEnvio();else if(sincLigada()&&!sincOcupado&&sincEstado!=='conflito')sincronizarAoAbrir();});
     var ultimaVisibilidade=Date.now(); document.addEventListener('visibilitychange',function(){if(!document.hidden && Date.now()-ultimaVisibilidade>30000){ultimaVisibilidade=Date.now();if(sincLigada()&&!sincOcupado&&!conflitoLocal&&sincEstado!=='conflito'&&!modalOpen()&&!cfgOriginal&&editProgId===null)sincronizarAoAbrir();}});
