@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Minha estante · V0.36 -->
+<!-- Minha estante · V0.37 -->
 <html data-suite-components="estante" data-suite-back="estante" lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -877,8 +877,8 @@ tbody td{line-height:1.4;border-bottom:1px solid var(--line-soft);padding:10px 1
 .csv-dialog .modal-foot{margin-top:0;border:0;flex-shrink:0}
 .csv-dialog .modal-foot button{padding-inline:12px}
 .csv-dialog button:disabled,.isbn-line button:disabled{opacity:.55;cursor:default}
-#sortAdded[aria-pressed=true]{color:var(--primary-ink);background:var(--primary-soft)}
-@media(max-width:900px){#sortAdded{display:none}}
+#sortAdded[aria-pressed=true],#sortPages[aria-pressed=true]{color:var(--primary-ink);background:var(--primary-soft)}
+@media(max-width:900px){#sortAdded,#sortPages{display:none}}
 @media(max-height:480px){.csv-dialog{display:block}.csv-list{max-height:55vh}}
 .app:has(.overlay) .toast{display:none}
 </style>
@@ -1100,7 +1100,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     if(typeof p.a === 'string') fAuthor = p.a;
     if(Array.isArray(p.st)) fStatus = p.st.filter(function(s){ return STATUS_ORDER.indexOf(s)>=0; });
     if(Array.isArray(p.ct)) fCats = p.ct.filter(function(c){return typeof c==='string';});
-    if(['title','author','year','category','status','progress','addedAt'].indexOf(p.sk)>=0) sortKey = p.sk;
+    if(['title','author','year','category','status','progress','addedAt','pages'].indexOf(p.sk)>=0) sortKey = p.sk;
     sortDir = (p.sd === 'desc') ? 'desc' : 'asc';
     groupAuthor = !!p.gr;
     if(p.cfg && typeof p.cfg === 'object'){ cfgMem = p.cfg; CFG(); }   // personalizacao da nuvem
@@ -1748,7 +1748,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.36';
+  var APP_VERSAO    = '0.37';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -1923,7 +1923,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       fAuthor = typeof u.a==='string'?u.a:'';
       fStatus = Array.isArray(u.st)?u.st.filter(function(s){ return STATUS_ORDER.indexOf(s)>=0; }):[];
       fCats = Array.isArray(u.ct)?u.ct.filter(function(c){return typeof c==='string';}):[];
-      sortKey = ['title','author','year','category','status','progress','addedAt'].indexOf(u.sk)>=0?u.sk:'title';
+      sortKey = ['title','author','year','category','status','progress','addedAt','pages'].indexOf(u.sk)>=0?u.sk:'title';
       sortDir = (u.sd==='desc')?'desc':'asc';
       groupAuthor = !!u.gr;
       dark = (typeof u.dark==='boolean') ? u.dark : dark;   // sem valor: mantem o do sistema
@@ -1966,7 +1966,12 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
         // A ordenação estável preserva a sequência do CSV para um mesmo lote.
         return String(a.addedAt||'').localeCompare(String(b.addedAt||''))*dir;
       }
-      if(sortKey==='year'){
+      if(sortKey==='pages'){
+        var x=a.pages>0?a.pages:null, y=b.pages>0?b.pages:null;
+        if(x===null && y!==null)return 1;
+        if(y===null && x!==null)return -1;
+        if(x!==null && y!==null)r=(x-y)*dir;
+      } else if(sortKey==='year'){
         var x=a.year==null?-Infinity:a.year, y=b.year==null?-Infinity:b.year;
         r = (x<y?-1:x>y?1:0)*dir;
       } else if(sortKey==='status'){
@@ -2122,6 +2127,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       +'<td class="c-title" data-label="Título"><span class="title-txt">'+esc(b.title)+'</span>'
         +(b.notes?'<button class="note-dot" data-act="notes" data-id="'+esc(b.id)+'" title="Consultar notas" aria-label="Consultar notas">Notas</button>':'')
         +(b.edition?'<span class="edition">'+esc(b.edition)+'</span>':'')
+        +(sortKey==='pages'?'<span class="edition">'+(b.pages>0?esc(b.pages)+' páginas':'Número de páginas desconhecido')+'</span>':'')
         +(sortKey==='addedAt'?'<span class="edition">'+(b.addedAt?'Adicionado em '+formatAdded(b.addedAt):'Data de adição desconhecida')+'</span>':'')+'</td>'
       +'<td class="c-author" data-label="Autor">'+(b.author?esc(b.author):'<span class="muted">—</span>')+'</td>'
       +'<td class="c-year mono" data-label="Ano">'+(b.year!=null?esc(b.year):'<span class="muted">—</span>')+'</td>'
@@ -2137,7 +2143,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   // cabeçalho da tabela some quando as linhas viram cards, então estes botões
   // reaproveitam o mesmo data-act="sort" para manter a ordenação acessível.
   function sortBarHtml(){
-    var cols=[['title','Título'],['author','Autor'],['year','Ano'],['category','Categoria'],['status','Status'],['progress','Progresso'],['addedAt','Adição']].filter(function(c){return !(c[0]==='year'&&escondido('col_ano')) && !(c[0]==='category'&&escondido('col_cat')) && !(c[0]==='progress'&&escondido('col_prog'));});
+    var cols=[['title','Título'],['author','Autor'],['year','Ano'],['category','Categoria'],['status','Status'],['progress','Progresso'],['addedAt','Adição'],['pages','Páginas']].filter(function(c){return !(c[0]==='year'&&escondido('col_ano')) && !(c[0]==='category'&&escondido('col_cat')) && !(c[0]==='progress'&&escondido('col_prog'));});
     return '<div class="list-controls" role="group" aria-label="Ordenar"><span class="lc-lbl">Ordenar</span>'
       + cols.map(function(c){
           var on=sortKey===c[0];
@@ -2153,6 +2159,11 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     addSort.setAttribute('aria-pressed',String(byDate));
     addSort.textContent='Data de adição'+(byDate?(sortDir==='desc'?' ▾':' ▴'):'');
     addSort.title=byDate && sortDir==='desc'?'Mostrar mais antigos primeiro':'Mostrar mais recentes primeiro';
+    const pageSort=document.getElementById('sortPages');
+    const byPages=sortKey==='pages';
+    pageSort.setAttribute('aria-pressed',String(byPages));
+    pageSort.textContent='Páginas'+(byPages?(sortDir==='desc'?' ▾':' ▴'):'');
+    pageSort.title=byPages && sortDir==='asc'?'Mostrar mais páginas primeiro':'Mostrar menos páginas primeiro';
     var list=computeList();
     var total=books.length;
     var html='';
@@ -2693,6 +2704,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
           +'<button data-v="autor" aria-pressed="false">'+svg(IC.autor,15)+' Por autor</button>'
         +'</div>'
         +'<div class="viewbar-right">'
+          +'<button type="button" class="btn-ghost sm" id="sortPages" aria-pressed="false">Páginas</button>'
           +'<button type="button" class="btn-ghost sm" id="sortAdded" aria-pressed="false">Data de adição</button>'
           +'<button class="icon-toggle" id="tema" title="Modo escuro" aria-label="Modo escuro"></button>'
         +'</div>'
@@ -2749,6 +2761,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       if(autor){ sortKey='author'; sortDir='asc'; openFilterCol=null; }
       pintarView(); renderTable();
     });
+    document.getElementById('sortPages').addEventListener('click',function(){sortBooks('pages');});
     document.getElementById('sortAdded').addEventListener('click',function(){sortBooks('addedAt');});
     temaBtn.addEventListener('click', alternarTema);
     tagbar.addEventListener('click', function(e){
