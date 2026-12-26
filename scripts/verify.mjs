@@ -14,7 +14,7 @@ for(const file of readdirSync('.').filter(n=>/\.js$/.test(n))){
  const result=spawnSync(process.execPath,['--check',file],{stdio:'inherit'});
  if(result.status!==0)process.exit(result.status||1);
 }
-for(const args of [['--test','qa/protected-sync.test.mjs'],...[["tests/regression.cjs"]],['qa/sync-header-browser.mjs']]){
+for(const args of [['--test','qa/protected-sync.test.mjs','qa/offline.test.mjs'],...[["tests/regression.cjs"]],['qa/sync-header-browser.mjs']]){
  const result=spawnSync(process.execPath,args,{stdio:'inherit'});
  if(result.status!==0)process.exit(result.status||1);
 }
