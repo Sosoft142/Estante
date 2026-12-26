@@ -1,4 +1,4 @@
-/* Suite Retomar — transporte protegido 1.1.0.
+/* Suite Retomar — transporte protegido 1.2.0.
  * Compatibilidade: novas conexões usam um Gist cifrado separado. Os Gists
  * antigos mantêm nome e conteúdo até uma migração explícita e verificada.
  * Nunca remove Gists legados e nunca envia tokens no corpo de uma requisição. */
@@ -45,10 +45,11 @@ function createProtectedTransport({legacyFile,raw,getToken,getSecret=getToken,va
  function fingerprint(g){const f=g?.files?.[isProtected(g)?protectedFile:legacyFile];return JSON.stringify([g?.updated_at,g?.history?.[0]?.version,f?.raw_url,f?.content,f?.size,f?.truncated]);}
  async function request(path,opts={}){
   const token=getToken(),secret=getSecret()||token,method=String(opts.method||'GET').toUpperCase(),id=/^\/gists\/([^/?]+)$/.exec(path)?.[1];
+  const ensureConnection=()=>{if(getToken()!==token||(getSecret()||token)!==secret)throw Error('A conexão mudou durante a conferência. Nenhum dado local foi substituído.');};
   if(method==='GET'){
-   const g=await raw(path,opts,token);
+   const g=await raw(path,opts,token);ensureConnection();
    if(Array.isArray(g)){g.forEach(x=>remember(x,token));return [...g.filter(isProtected),...g.filter(x=>!isProtected(x))].map(x=>virtual(x))}
-   if(id&&g){remember(g,token);revisions.set(id,{token,fingerprint:fingerprint(g)});if(isProtected(g))return virtual(g,await decode(g,secret));if(g.files?.[legacyFile]?.truncated){const payload=await decode(g,secret);return {...g,files:{...g.files,[legacyFile]:{...g.files[legacyFile],content:JSON.stringify(payload),truncated:false}}}}}
+   if(id&&g){const payload=await decode(g,secret);ensureConnection();remember(g,token);revisions.set(id,{token,fingerprint:fingerprint(g)});if(isProtected(g))return virtual(g,payload);if(g.files?.[legacyFile]?.truncated)return {...g,files:{...g.files,[legacyFile]:{...g.files[legacyFile],content:JSON.stringify(payload),truncated:false}}};}
    return g;
   }
   const body=typeof opts.body==='string'?JSON.parse(opts.body):opts.body;
@@ -68,24 +69,24 @@ function createProtectedTransport({legacyFile,raw,getToken,getSecret=getToken,va
   if(before){const fresh=await raw(path,{},token);if(fingerprint(fresh)!==fingerprint(before))throw Error('A nuvem mudou durante o preparo. Nenhum dado foi enviado.');}
   if(getToken()!==token||(getSecret()||token)!==secret)throw Error('A conexão mudou. Nenhum dado foi enviado.');
   const result=await raw(path,{...opts,body:output},token),verifyId=result?.id||id;
-  if(!verifyId)throw Error('Não foi possível confirmar a cópia.');
+  ensureConnection();if(!verifyId)throw Error('Não foi possível confirmar a cópia.');
   const verified=await raw('/gists/'+encodeURIComponent(verifyId),{},token),received=await decode(verified,secret);
-  if(!same(payload,received))throw Error('A cópia relida não corresponde ao envio. Os dados locais foram preservados.');
+  ensureConnection();if(!same(payload,received))throw Error('A cópia relida não corresponde ao envio. Os dados locais foram preservados.');
   remember(verified,token);revisions.set(verifyId,{token,fingerprint:fingerprint(verified)});
   return virtual(verified,received);
  }
  async function findExisting(readList=(path,token)=>raw(path,{},token)){
-  const token=getToken(), protectedIds=new Set(),legacyIds=new Set();
+  const token=getToken(),secret=getSecret()||token, protectedIds=new Set(),legacyIds=new Set();
   if(!token)throw Error('Conecte antes de localizar uma cópia.');
   for(let page=1;page<=100;page++){
-   if(getToken()!==token)throw Error('A conexão mudou durante a busca.');
+   if(getToken()!==token||(getSecret()||token)!==secret)throw Error('A conexão mudou durante a busca.');
    const list=await readList('/gists?per_page=100&page='+page,token);
    if(!Array.isArray(list))throw Error('Não foi possível verificar todos os backups. Nenhuma cópia foi criada.');
    for(const g of list){if(!g?.id)continue;if(isProtected(g))protectedIds.add(g.id);else if(g.files?.[legacyFile])legacyIds.add(g.id);}
    if(list.length<100)break;
    if(page===100)throw Error('Não foi possível verificar todos os backups. Nenhuma cópia foi criada.');
   }
-  if(getToken()!==token)throw Error('A conexão mudou durante a busca.');
+  if(getToken()!==token||(getSecret()||token)!==secret)throw Error('A conexão mudou durante a busca.');
   const ids=protectedIds.size?protectedIds:legacyIds;
   if(ids.size>1)throw Error('Há mais de uma cópia deste aplicativo. Confira os Gists e use um backup local antes de reconectar. Nenhuma cópia foi alterada.');
   return ids.values().next().value||'';

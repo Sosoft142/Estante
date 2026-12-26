@@ -81,3 +81,23 @@ test('renewed access token decrypts and verifies with the original key; wrong ke
  await t.request('/gists/'+id,{method:'PATCH',body});
  assert.equal(writes,1);assert.deepEqual(await unsealBackup(gist.files[encrypted].content,original,file),payload('b'));
 });
+
+test('a resposta atrasada de uma conexão antiga não é aceita',async()=>{
+ let current=token,release;
+ const wait=new Promise(r=>{release=r;});
+ const t=createProtectedTransport({legacyFile:file,getToken:()=>current,validate:p=>Array.isArray(p.data),raw:async()=>{await wait;return {id:'old',files:{[file]:{content:JSON.stringify(payload())}}};}});
+ const operation=t.request('/gists/old');
+ current='renewed-token-12345';release();
+ await assert.rejects(operation,/conexão mudou/);
+});
+test('leitura de backup legado inválido falha antes de permitir substituição',async()=>{
+ const t=createProtectedTransport({legacyFile:file,getToken:()=>token,validate:p=>Array.isArray(p.data),raw:async()=>({id:'old',files:{[file]:{content:'{"bad":true}'}}})});
+ await assert.rejects(t.request('/gists/old'),/incompleta ou incompatível/);
+});
+test('troca de chave durante busca de backups bloqueia a seleção atrasada',async()=>{
+ let secret=token,release;
+ const wait=new Promise(r=>{release=r;});
+ const t=createProtectedTransport({legacyFile:file,getToken:()=>token,getSecret:()=>secret,raw:async()=>{await wait;return [{id:'old',files:{[file]:{}}}];}});
+ const operation=t.findExisting();secret='different-key-12345';release();
+ await assert.rejects(operation,/conexão mudou/);
+});

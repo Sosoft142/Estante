@@ -1748,7 +1748,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.37';
+  var APP_VERSAO    = '0.38';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
@@ -1907,6 +1907,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     try{
       var raw=JSON.stringify({v:ESQUEMA,books:books,updatedAt:dataUpdatedAt});
       localStorage.setItem(STORAGE_KEY,raw);
+      if(localStorage.getItem(STORAGE_KEY)!==raw) throw Error('Gravação não confirmada');
       rawLocal=raw; abriuVazio=false; storageWarned=false; salvamentoFalhou=false; atualizarAviso(); return true;
     }catch(e){ avisarLoja(); atualizarAviso(); return false; }
   }

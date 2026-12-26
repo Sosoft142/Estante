@@ -17,11 +17,12 @@ async function runTests(html){
     const ctx=new Function('localStorage','document','alert','confirm','setTimeout','clearTimeout','downloads','RetomarSuite',instrument);
     const a=ctx(localStorage,document,x=>alerts.push(x),()=>true,(fn,ms)=>{timers.push({fn,ms});return timers.length;},id=>{if(timers[id-1])timers[id-1].cancelled=true;},downloads,suite);
     a.setUIStubs();
-    return {a,map,alerts,downloads,timers,fields,suite};
+    return {a,map,alerts,downloads,timers,fields,suite,localStorage};
   }
   const k='minha-estante:v2', old='minha-estante:v1', b=(x={})=>({id:'livro-1',title:'Introdução à Sociologia',author:'José',pages:100,pagesRead:20,status:'lendo',...x});
   const raw=(books,updatedAt='2026-12-01T00:00:00.000Z')=>JSON.stringify({v:3,books,updatedAt});
   async function test(name,fn){try{await fn();results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:String(e)});}}
+  await test('Gravação silenciosamente recusada não é confirmada',()=>{const {a,localStorage}=fixture();a.load();a.setBooks([a.normalize(b())]);localStorage.setItem=()=>{};equal(a.persist(),false);equal(a.state().salvamentoFalhou,true);});
   await test('Busca ignora acentos e caixa',()=>{let {a}=fixture();a.setBooks([a.normalize(b())]);a.setQuery('INTRODUCAO');equal(a.computeList().length,1);a.setQuery('jose');equal(a.computeList().length,1);});
   await test('Páginas negativas, fora do limite e não finitas',()=>{let {a}=fixture();equal(a.normalize(b({pagesRead:-8})).pagesRead,0);equal(a.normalize(b({pagesRead:130})).pagesRead,100);equal(a.normalize(b({pages:'Infinity'})).pages,null);equal(a.normalize(b({pages:10.4})).pages,null);});
   await test('IDs duplicados e atributos importados seguros',()=>{let {a}=fixture();let d=a.migrarAcervo([b(),b({title:'Outra edição'}),b({id:'x" onclick="bad'})]);equal(new Set(d.map(x=>x.id)).size,3);assert(!a.rowHtml(d[2]).includes('onclick="bad'));equal(a.normalize(b({status:'constructor'})).status,'nao_lido');});
