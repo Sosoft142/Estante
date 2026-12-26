@@ -1704,6 +1704,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       + '<details><summary>Onde meus dados ficam?</summary><p class="dica">Os livros são salvos neste navegador. O backup completo inclui datas, progresso, notas e preferências. A conexão com o GitHub mantém uma cópia criptografada para sincronizar entre aparelhos.</p></details>'
       + '<button type="button" class="btn-ghost sm" id="cfgRecovery" hidden>Última cópia de segurança</button>','sync')
       + RetomarSuite.settingsCategory('import','Importação de livros','<p class="dica">Adicione livros, preencha dados ausentes e revise diferenças antes de salvar.</p><button type="button" class="btn-ghost" id="cfgCSV">'+svg(IC.up,14)+' Importar CSV</button>')
+      + RetomarSuite.settingsCategory('help','Ajuda','<details><summary>Como organizar a estante?</summary><p class="dica">A busca localiza títulos e autores, inclusive sem acentos. Use os filtros para consultar status e categorias, e a ordenação para comparar livros por título, autor, páginas ou data de adição.</p></details><details><summary>Como atualizar livros já cadastrados?</summary><p class="dica">Na importação CSV, revise as diferenças antes de aplicar. A prévia permite escolher dados que deseja atualizar e preserva os livros que não estão no arquivo.</p></details>','help')
       + '<p class="suite-version">Minha Estante · Versão '+esc(APP_VERSAO)+'</p>'
 
       + '<div class="modal-foot">'
