@@ -1086,7 +1086,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   function sincLigada(){ return !!lerToken(); }
 
   // ---- payload versionado (4.2). NUNCA inclui o token. ----
-  var BASE_KEY=SINC_KEY+':base-v1', syncMerge=globalThis.RetomarSuite;
+  var BASE_KEY=SINC_KEY+':base-v1', syncMerge=RetomarSuite;
   function rememberSyncBase(p){return syncMerge.rememberBase(localStorage,BASE_KEY,lerGistId(),p);}
   function loadSyncBase(){return syncMerge.readBase(localStorage,BASE_KEY,lerGistId(),lerSincronizado());}
   function payload(){

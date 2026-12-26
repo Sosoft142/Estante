@@ -2,7 +2,7 @@
 // Casos isolados: simula armazenamento e rede, nunca usa credenciais ou Gists reais.
 const fs=require('node:fs');
 const path=require('node:path');
-const suiteSource=fs.readFileSync(path.join(__dirname,'..','suite-ui.js'),'utf8');
+const suiteSource=fs.readFileSync(path.join(__dirname,'..','suite-ui.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'..','suite-sync.js'),'utf8');
 
 async function runTests(html){
   const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
