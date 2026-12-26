@@ -334,6 +334,6 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recove
   }
  }
  const start=()=>{let queued=false;const schedule=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;updateSettingsSync()})};new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sync-state']});schedule()};
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+ if(typeof document!=='undefined'&&document&&typeof MutationObserver!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else if(document.body)start();}
  Object.assign(s,{settingsCategory:category,wrapSettingsGroups,settingsSyncSummary:syncSummary,updateSettingsSync});
 })(globalThis);
