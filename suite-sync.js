@@ -114,5 +114,79 @@ function createProtectedTransport({legacyFile,raw,getToken,getSecret=getToken,va
  }
  return {request,migrate,findExisting,protectedFile,isProtectedId:id=>views.get(id)?.protected===true};
 }
-root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createProtectedTransport,sealBackup:seal,unsealBackup:unseal});
+
+/* Three-way reconciliation uses only a previously verified common snapshot.
+ * No common ancestor => no automatic replacement. Existing backup formats and
+ * tokens are unchanged. Unidentified arrays are atomic (never merged by index). */
+const objectValue=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const copyValue=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
+const snapshotContent=x=>Object.fromEntries(Object.entries(x).filter(([k])=>k!=='updatedAt'));
+const sameSnapshot=(a,b)=>!!a&&!!b&&same(snapshotContent(a),snapshotContent(b));
+function rememberBase(storage,key,id,payload){
+ if(!id||!payload||typeof payload.updatedAt!=='string'||!payload.updatedAt)return false;
+ try{const raw=JSON.stringify({id,payload});storage.setItem(key,raw);return storage.getItem(key)===raw}catch{return false}
+}
+function readBase(storage,key,id,at){
+ try{const value=JSON.parse(storage.getItem(key)||'null');return value?.id===id&&value.payload?.updatedAt===at?value.payload:null}catch{return null}
+}
+function mergeSnapshots(base,local,remote){
+ if(![base,local,remote].every(objectValue))throw Error('Não existe uma referência comum para combinar dados.');
+ const b=snapshotContent(base),l=snapshotContent(local),r=snapshotContent(remote);
+ // A migração de um backup antigo não é uma exclusão de campos conhecida.
+ if(!same(Object.keys(b).sort(),Object.keys(l).sort())||!same(Object.keys(b).sort(),Object.keys(r).sort()))throw Error('As estruturas dos backups diferem. Confira as versões antes de combinar.');
+ const lt=Date.parse(local.updatedAt)||0,rt=Date.parse(remote.updatedAt)||0;
+ const preferLocal=lt>rt||(lt===rt&&stable(l)>=stable(r));
+ const preferred=(a,c)=>preferLocal?a:c;
+ const safeKey=k=>!['__proto__','prototype','constructor'].includes(k);
+ const ids=(arrays,key)=>arrays.every(a=>a.every(x=>objectValue(x)&&typeof x[key]==='string'&&x[key]&&safeKey(x[key]))&&new Set(a.map(x=>x[key])).size===a.length);
+ function walk(a,x,y,path){
+  if(same(x,y))return copyValue(x);
+  if(same(a,x))return copyValue(y);
+  if(same(a,y))return copyValue(x);
+  // Explicit removal of an existing record/field wins over a concurrent edit.
+  // A fresh restoration after observing the deletion is a normal addition.
+  if(a!==undefined&&(x===undefined||y===undefined))return undefined;
+  if(x===undefined||y===undefined)return copyValue(x===undefined?y:x);
+  if(Array.isArray(x)&&Array.isArray(y)&&(a===undefined||Array.isArray(a))){
+   const old=a||[],key=['id','i'].find(k=>ids([old,x,y],k));
+   if(!key)throw Error('Uma lista sem identificadores foi alterada em ambos os aparelhos. Nenhum dado foi substituído.');
+   const maps=[old,x,y].map(z=>new Map(z.map(v=>[v[key],v])));
+   const order=[...new Set([...preferred(x,y),...preferred(y,x)].map(v=>v[key]))];
+   return order.flatMap(id=>{const v=walk(maps[0].get(id),maps[1].get(id),maps[2].get(id),path.concat(id));return v===undefined?[]:[v]});
+  }
+  if(objectValue(x)&&objectValue(y)&&(a===undefined||objectValue(a))){
+   const old=a||{},result={};
+   const keys=new Set([...Object.keys(old),...Object.keys(x),...Object.keys(y)]);
+   if([...keys].some(k=>!safeKey(k)))throw Error('Campo de backup inválido.');
+   // These groups contain coupled values; select one consistent group rather
+   // than composing impossible page counts, schedules or question statistics.
+   const groups=[['pages','pagesRead','status'],['schedule','days','startTime','endTime'],['start','end'],['f','a']];
+   for(const group of groups){
+    if(!group.every(k=>keys.has(k)))continue;
+    const pick=z=>Object.fromEntries(group.filter(k=>Object.hasOwn(z,k)).map(k=>[k,z[k]]));
+    const [av,xv,yv]=[old,x,y].map(pick);
+    const selected=same(xv,yv)?xv:same(av,xv)?yv:same(av,yv)?xv:preferred(xv,yv);
+    Object.assign(result,copyValue(selected));group.forEach(k=>keys.delete(k));
+   }
+   for(const k of [...keys].sort()){const v=walk(old[k],x[k],y[k],path.concat(k));if(v!==undefined)result[k]=v}
+   return result;
+  }
+  return copyValue(preferred(x,y));
+ }
+ // Archiving a complete semester is an intentional multi-collection operation.
+ if(Array.isArray(b.subjects)&&Array.isArray(b.arquivos)){
+  const archived=z=>z.arquivos?.length>b.arquivos.length&&z.subjects?.length<b.subjects.length;
+  const changed=z=>!same(z.subjects,b.subjects)||!same(z.texts,b.texts)||!same(z.tcc,b.tcc);
+  if(archived(l)&&changed(r)||archived(r)&&changed(l))throw Error('Um semestre foi arquivado enquanto o conteúdo ativo mudou. Confira as duas versões.');
+ }
+ const result=walk(b,l,r,[]);
+ if(Array.isArray(result.subjects)&&Array.isArray(result.texts)){
+  const subjects=new Set(result.subjects.map(s=>s.id));
+  if(result.texts.some(t=>!subjects.has(t.subjectId)))throw Error('Há textos vinculados a uma matéria removida em outro aparelho. Nenhum dado foi substituído.');
+ }
+ result.updatedAt=sameSnapshot(result,remote)?remote.updatedAt:new Date(Math.max(Date.now(),lt+1,rt+1)).toISOString();
+ return result;
+}
+
+root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createProtectedTransport,sealBackup:seal,unsealBackup:unseal,rememberBase,readBase,mergeSnapshots,sameSnapshot});
 })(globalThis);

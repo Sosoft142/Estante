@@ -1,9 +1,9 @@
 {
   "name": "minha-estante",
   "private": true,
-  "version": "0.38.0",
+  "version": "0.39.0",
   "scripts": {
-    "test": "node --test qa/protected-sync.test.mjs qa/offline.test.mjs && node tests/regression.cjs",
+    "test": "node --test qa/protected-sync.test.mjs qa/offline.test.mjs qa/field-sync.test.mjs && node tests/regression.cjs",
     "test:browser": "node qa/sync-header-browser.mjs",
     "verify": "node scripts/verify.mjs"
   },

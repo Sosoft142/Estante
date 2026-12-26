@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInThisContext} from 'node:vm';
+const file='suite-sync.js';
+runInThisContext(readFileSync(file,'utf8'),{filename:file});
+const {mergeSnapshots,rememberBase,readBase,sameSnapshot,sealBackup,unsealBackup,createProtectedTransport}=globalThis.RetomarSuite;
+const clone=structuredClone,stamp='2026-12-26T12:00:00.000Z';
+const fixture=()=>({v:2,updatedAt:stamp,prefs:{color:'blue'},d:[{id:'x',title:'Original',notes:'',pages:100,pagesRead:10,status:'lendo'}]});
+const branches=b=>{const a=clone(b),c=clone(b);a.updatedAt='2026-12-26T12:01:00.000Z';c.updatedAt='2026-12-26T12:02:00.000Z';return [a,c]};
+const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)}};
+test('edits to distinct fields on the same record are combined, bidirectionally',()=>{const b=fixture(),[a,c]=branches(b);a.d[0].title='PC';c.d[0].notes='S24';const m=mergeSnapshots(b,a,c);assert.equal(m.d[0].title,'PC');assert.equal(m.d[0].notes,'S24');assert.ok(sameSnapshot(m,mergeSnapshots(b,c,a)));assert.ok(sameSnapshot(m,mergeSnapshots(b,m,c)));});
+test('independent new rows and deletion versus stale edit',()=>{const b=fixture(),[a,c]=branches(b);a.d=[];a.d.push({id:'pc',title:'Novo PC'});c.d[0].notes='Offline';c.d.push({id:'s24',title:'Novo celular'});const m=mergeSnapshots(b,a,c);assert.deepEqual(m.d.map(x=>x.id).sort(),['pc','s24']);});
+test('same field conflict deterministic, companion fields preserved',()=>{const b=fixture(),[a,c]=branches(b);a.d[0].title='PC';c.d[0].title='Celular';a.d[0].notes='Preservar';const m=mergeSnapshots(b,a,c);assert.equal(m.d[0].title,'Celular');assert.equal(m.d[0].notes,'Preservar');assert.ok(sameSnapshot(m,mergeSnapshots(b,c,a)));});
+test('coupled page counts remain consistent and unidentifiable lists fail safely',()=>{const b=fixture(),[a,c]=branches(b);a.d[0].pages=50;c.d[0].pagesRead=80;const m=mergeSnapshots(b,a,c);assert.ok(m.d[0].pagesRead<=m.d[0].pages);b.prefs.tags=['a'];a.prefs.tags=['a','b'];c.prefs.tags=['a','c'];assert.throws(()=>mergeSnapshots(b,a,c),/identificadores/);});
+test('baseline belongs to the correct Gist and confirmed timestamp; quota failure cannot fabricate baseline',()=>{const s=storage(),b=fixture();assert.ok(rememberBase(s,'base','gist-a',b));assert.deepEqual(readBase(s,'base','gist-a',stamp),b);assert.equal(readBase(s,'base','gist-b',stamp),null);assert.equal(readBase(s,'base','gist-a','new'),null);assert.equal(rememberBase({setItem(){throw Error('quota')}},'base','gist-a',b),false);});
+test('legacy schema mismatch and orphan text rejected safely',()=>{const b={versao:1,updatedAt:stamp,subjects:[{id:'s'}],texts:[],tcc:{},arquivos:[],cfg:{}};const [a,c]=branches(b);a.subjects=[];c.texts=[{id:'t',subjectId:'s'}];assert.throws(()=>mergeSnapshots(b,a,c),/matéria removida/);delete c.cfg;assert.throws(()=>mergeSnapshots(b,a,c),/estruturas/);});
+test('Concursos nested keyed cards and question counts',()=>{const b={v:2,updatedAt:stamp,t:{},qzl:[{id:'q',f:20,a:10}],cy:{},fc:{},ui:{},d:{concursos:[{id:'c',titulo:'Original',notas:''}],materias:[],cards:[{i:'card',q:'Pergunta',a:'Resposta'}]}};const [a,c]=branches(b);a.d.concursos[0].titulo='PC';c.d.concursos[0].notas='S24';a.d.cards[0].q='Nova pergunta';c.d.cards[0].a='Nova resposta';const m=mergeSnapshots(b,a,c);assert.equal(m.d.concursos[0].titulo,'PC');assert.equal(m.d.concursos[0].notas,'S24');assert.equal(m.d.cards[0].q,'Nova pergunta');assert.equal(m.d.cards[0].a,'Nova resposta');});
+test('two independent clients with real cryptography and simulated verified Gist',async()=>{const b=fixture(),[a,c]=branches(b),secret='fixture-token-1234567',file='fixture.json',protectedFile='fixture.enc.json',id='abcde123';a.d[0].title='PC';c.d[0].notes='S24';
+ let version=0,blob=await sealBackup(b,secret,file);
+ const get=()=>({id,public:false,updated_at:String(version),files:{[protectedFile]:{content:blob}},history:[{version:String(version)}]});
+ const factory=()=>createProtectedTransport({legacyFile:file,getToken:()=>secret,raw:async(path,opts)=>{if(opts.method==='PATCH'){blob=opts.body.files[protectedFile].content;version++;}return get();}});
+ async function sync(client,base,local){const g=await client.request('/gists/'+id),remote=JSON.parse(g.files[file].content);const p=mergeSnapshots(base,local,remote);if(!sameSnapshot(p,remote))await client.request('/gists/'+id,{method:'PATCH',body:{files:{[file]:{content:JSON.stringify(p)}}}});return p;}
+ const A=factory(),B=factory(),a1=await sync(A,b,a),b1=await sync(B,b,c),a2=await sync(A,a1,a1);
+ assert.ok(sameSnapshot(a2,b1));assert.equal(a2.d[0].title,'PC');assert.equal(a2.d[0].notes,'S24');const verified=await unsealBackup(blob,secret,file);assert.ok(sameSnapshot(verified,a2));assert.equal(version,2);
+});
