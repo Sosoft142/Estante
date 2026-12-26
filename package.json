@@ -1,0 +1,13 @@
+{
+  "name": "minha-estante",
+  "private": true,
+  "version": "0.38.0",
+  "scripts": {
+    "test": "node --test qa/protected-sync.test.mjs && node tests/regression.cjs",
+    "test:browser": "node qa/sync-header-browser.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.51.1"
+  }
+}
