@@ -199,3 +199,5 @@ await import('./list-browser.mjs');
 
 // Formulários, navegação acessível e rascunhos usam outro navegador isolado.
 await import('./editor-navigation-browser.mjs');
+
+await import('./field-sync-browser.mjs');

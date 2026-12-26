@@ -1086,6 +1086,9 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   function sincLigada(){ return !!lerToken(); }
 
   // ---- payload versionado (4.2). NUNCA inclui o token. ----
+  var BASE_KEY=SINC_KEY+':base-v1', syncMerge=globalThis.RetomarSuite;
+  function rememberSyncBase(p){return syncMerge.rememberBase(localStorage,BASE_KEY,lerGistId(),p);}
+  function loadSyncBase(){return syncMerge.readBase(localStorage,BASE_KEY,lerGistId(),lerSincronizado());}
   function payload(){
     return { v: 2, updatedAt: dataUpdatedAt || agora(), prefs: prefsAtuais(), d: books.map(function(b){ return Object.assign({},b); }) };
   }
@@ -1261,7 +1264,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       adotarPayload(anterior); dark=!!anterior.prefs.dark; dataUpdatedAt=anteriorMarca; abriuVazio=anteriorVazio;
       throw Error('não foi possível gravar a versão recebida');
     }
-    gravarSincronizado(dataUpdatedAt);
+    saveUI();rememberSyncBase(p);gravarSincronizado(dataUpdatedAt);
     versaoConflito=null; limparDesfazer();
     refreshAuthorOptions(); refletirControles(); renderHero(); renderTable();
     definirEstado('ok','recebido do remoto');
@@ -1277,9 +1280,10 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       var marca=marcarRemoto(remoto), base=lerSincronizado();
       if(!remoto){ enviarDepois=books.length>0 || !abriuVazio; if(!enviarDepois) definirEstado('ok','remoto vazio'); return; }
       if(abriuVazio && !books.length){ receberVersao(remoto,true); return; }
-      var mudou=marca!==base, local=mudouLocal();
-      if(mudou && local){ definirConflito(remoto); return; }
+      var reference=loadSyncBase(),mudou=marca!==base||!!(reference&&!syncMerge.sameSnapshot(reference,remoto)), local=mudouLocal();
+      if(mudou && local){ if(loadSyncBase()&&!modalOpen()&&editProgId===null&&!cfgOriginal){enviarDepois=true;return;}definirConflito(remoto); return; }
       if(mudou){ receberVersao(remoto,true); return; }
+      rememberSyncBase(remoto);
       if(local){ enviarDepois=true; return; }
       definirEstado('ok','atualizado');
     }).catch(erroSinc).then(function(){ finalizarSinc(); if(enviarDepois) return enviar(true); });
@@ -1314,14 +1318,20 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
         definirConflito(remoto,'dispositivo ainda sem acervo'); return;
       }
       var marca=marcarRemoto(remoto);
-      if((!forcado && remoto && marca!==lerSincronizado()) || (forcado && esperado && marca!==esperado)){
-        definirConflito(remoto,'versão remota alterada; confira os dados'); return;
-      }
+      if(forcado && esperado && marca!==esperado){definirConflito(remoto,'versão remota alterada; confira os dados');return;}
       if(forcado && remoto){ downloadCSV(remoto,'backup-remoto-'+stamp()+'.csv'); }
       if(!dataUpdatedAt){dataUpdatedAt=marcaNova(); if(!persistirAgora()) throw Error('não foi possível salvar');}
-      var p=payload(); // snapshot de livros e preferências, não referência mutável
+      var local=JSON.parse(JSON.stringify(payload())),p=local,combined=false,base=loadSyncBase();
+      if(!forcado&&remoto&&(marca!==lerSincronizado()||(base&&!syncMerge.sameSnapshot(base,remoto)))){
+        if(!base||modalOpen()||editProgId!==null||cfgOriginal){definirConflito(remoto,'versões diferentes sem referência segura ou formulário aberto');return;}
+        try{p=syncMerge.mergeSnapshots(base,local,remoto);validarRemoto(p);combined=true;}catch(e){definirConflito(remoto,e.message);return;}
+      }else if(!forcado&&remoto)rememberSyncBase(remoto);
       return enviarRemoto(p).then(function(){
-        gravarSincronizado(p.updatedAt);
+        if(combined){
+          if(!checarLoja()||salvamentoFalhou)throw Error('acervo alterado durante a combinação');
+          if(JSON.stringify(payload())!==JSON.stringify(local)||modalOpen()||editProgId!==null||cfgOriginal){envioPendente=true;definirEstado('pendente','alterações locais aguardam nova conferência');return;}
+          if(!receberVersao(p,true))throw Error('não foi possível confirmar a combinação');
+        }else{rememberSyncBase(p);gravarSincronizado(p.updatedAt);}
         versaoConflito=null;
         if(conflitoLocal){definirEstado('erro','acervo alterado em outra aba');return;}
         if(dataUpdatedAt!==p.updatedAt){ envioPendente=true; definirEstado('pendente','novas alterações aguardam envio'); }
@@ -1748,7 +1758,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.38';
+  var APP_VERSAO    = '0.39';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
