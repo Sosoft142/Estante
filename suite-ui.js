@@ -295,3 +295,45 @@ root.RetomarSuite=Object.assign(root.RetomarSuite||{},{createInstallPanel,recove
  }
  root.RetomarSuite=Object.assign(root.RetomarSuite||{},{trackFormDraft,tracksFormDraft,hasFormDraft,confirmFormDiscard,setFieldError,clearFieldError,handleNativeInvalid,isSubmitShortcut,bindDirectionalGroup,gestureBlocked,animateView});
 })(globalThis);
+
+/* Categorias nativas e resumo visual: apenas apresentação, nenhum acesso aos dados. */
+(function(root){
+ const s=root.RetomarSuite, glyphs={
+  appearance:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 1.5-2.1-.7-1.5.3-2.9 2-2.9H17a4 4 0 0 0 4-4"/><path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01"/>',
+  preferences:'<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="17" r="2"/>',
+  sync:'<path d="M7 18h10a4 4 0 0 0 .3-8A5.5 5.5 0 0 0 6.6 9a4.5 4.5 0 0 0 .4 9Z"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-.8.5-1 1-1 2.2M12 17h.01"/>'
+ };
+ const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function category(key,title,body,glyph='preferences',open=false){
+  return '<details class="suite-category" data-suite-category="'+safe(key)+'"'+(open?' open':'')+'><summary><span class="suite-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+(glyphs[glyph]||glyphs.preferences)+'</svg></span><span>'+safe(title)+'</span></summary><div class="suite-category-body">'+body+'</div></details>';
+ }
+ function wrapSettingsGroups(root,expanded=new Set()){
+  for(const section of root.querySelectorAll('section[data-suite-group]')){
+   if(section.querySelector(':scope > .suite-category'))continue;
+   const heading=section.querySelector('h2,h3');if(!heading)continue;
+   const key=section.dataset.suiteGroup, holder=document.createElement('div');
+   holder.innerHTML=category(key,heading.textContent,'',section.dataset.suiteGlyph||key,expanded.has(key));
+   const details=holder.firstElementChild,body=details.querySelector('.suite-category-body');details.id='suite-category-'+key;
+   if(heading.id)details.querySelector('summary>span:last-child').id=heading.id;
+   heading.remove();
+   while(section.firstChild)body.append(section.firstChild);
+   section.append(details);
+  }
+ }
+ function syncSummary(date=''){
+  return '<div class="suite-settings-sync" role="status" aria-live="polite"><span class="suite-status-dot" aria-hidden="true"></span><div><strong data-suite-sync-label>Não conectado</strong><small data-suite-sync-date>'+safe(date||'Nenhuma sincronização confirmada neste aparelho.')+'</small></div></div>';
+ }
+ function updateSettingsSync(){
+  const trigger=document.querySelector('.retomar-sync-trigger'),state=trigger?.dataset.syncState||'local';
+  const labels={local:'Não conectado',pending:'Envio pendente',syncing:'Sincronizando',confirmed:'Sincronizado',error:'Sincronização não confirmada'};
+  for(const el of document.querySelectorAll('.suite-settings-sync')){
+   if(el.dataset.syncState!==state)el.dataset.syncState=state;
+   const label=el.querySelector('[data-suite-sync-label]'),text=labels[state]||labels.pending;
+   if(label.textContent!==text)label.textContent=text;
+  }
+ }
+ const start=()=>{let queued=false;const schedule=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;updateSettingsSync()})};new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sync-state']});schedule()};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+ Object.assign(s,{settingsCategory:category,wrapSettingsGroups,settingsSyncSummary:syncSummary,updateSettingsSync});
+})(globalThis);
