@@ -28,6 +28,7 @@ export async function testImport(browser,origin){
       'Cópia;Outro;9788545702870;123;;;;\r\n'+
       'Inválido;;9788545702879;;;;;\r\n')};
     await page.click('#cfgbtn');
+    await page.locator('.suite-category[data-suite-category="import"] > summary').click();
     const chooser=page.waitForEvent('filechooser');
     await page.click('#cfgCSV');
     await (await chooser).setFiles(csv);
@@ -67,6 +68,7 @@ export async function testImport(browser,origin){
     // Série completa, inclusive horas e identificadores antigos.
     const prior=await read();
     await page.click('#cfgbtn');
+    await page.locator('.suite-category[data-suite-category="sync"] > summary').click();
     const download=page.waitForEvent('download');
     await page.click('#cfgExp');
     const file=await download;
@@ -83,8 +85,9 @@ export async function testImport(browser,origin){
     assert.deepEqual(await read(),prior);
     await page.evaluate(k=>localStorage.removeItem(k),key);
     await page.reload();
-    page.once('dialog',d=>d.accept());
-    await page.setInputFiles('#impfile',backup);
+    await page.click('#cfgbtn');await page.locator('.suite-category[data-suite-category="sync"] > summary').click();
+    const restoreChooser=page.waitForEvent('filechooser');await page.click('#cfgRestore');
+    page.once('dialog',d=>d.accept());await (await restoreChooser).setFiles(backup);
     await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.books.length===3,key);
     assert.deepEqual(await read(),prior);
     await page.setInputFiles('#csvfile',{name:'codigos.csv',mimeType:'text/csv',buffer:Buffer.from('ISBN\n9780306406157\n')});

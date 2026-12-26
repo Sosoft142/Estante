@@ -1065,6 +1065,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
 
   function lerToken(){ try{ return localStorage.getItem(TOKEN_KEY) || ''; }catch(e){ return ''; } }
   function gravarToken(t){
+    if(t!==lerToken())limparConfirmacao();
     try{
       if(t) localStorage.setItem(TOKEN_KEY, t);
       else localStorage.removeItem(TOKEN_KEY);
@@ -1072,6 +1073,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
   function lerGistId(){ try{ return localStorage.getItem(GIST_KEY) || ''; }catch(e){ return ''; } }
   function gravarGistId(id){
+    if(id!==lerGistId())limparConfirmacao();
     try{ if(id) localStorage.setItem(GIST_KEY, id); else localStorage.removeItem(GIST_KEY); }catch(e){}
   }
   function lerSincronizado(){ try{ return localStorage.getItem(SINC_KEY) || ''; }catch(e){ return ''; } }
@@ -1229,8 +1231,12 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     return acharGistExistente().then(function(id){ if(id) gravarGistId(id); return id; });
   }
 
+  var SYNC_CONFIRM_KEY='minha-estante:ultima-confirmacao-v1';
+  function lerConfirmacao(){try{var saved=JSON.parse(localStorage.getItem(SYNC_CONFIRM_KEY)||'null');return sincLigada()&&saved&&saved.gist===lerGistId()&&Number.isFinite(Date.parse(saved.at))?saved.at:'';}catch(e){return '';}}
+  function limparConfirmacao(){try{localStorage.removeItem(SYNC_CONFIRM_KEY);}catch(e){}}
   function definirEstado(e, detalhe){
     sincEstado = e; sincDetalhe = detalhe || '';
+    if(e==='ok'&&detalhe!=='remoto vazio'&&lerGistId()&&sincLigada()&&lerSincronizado()&&!mudouLocal()&&!salvamentoFalhou&&!conflitoLocal){try{localStorage.setItem(SYNC_CONFIRM_KEY,JSON.stringify({gist:lerGistId(),at:agora()}));}catch(e){}}
     pintarSinc();
   }
 
@@ -1368,6 +1374,8 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     var detail = salvamentoFalhou?'Não foi possível salvar neste aparelho. Exporte uma cópia.':sincDetalhe||(kind==='local'?'Conecte para usar os mesmos dados nos seus aparelhos.':kind==='pending'?'Aguardando a conferência da nuvem.':kind==='syncing'?'Conferindo a nuvem.':'A cópia deste aparelho foi conferida.');
     var label = ({local:'Não conectado',pending:'Envio pendente',syncing:'Sincronizando',confirmed:'Sincronizado',error:'Sincronização não confirmada'})[kind];
     b.dataset.syncState=kind;
+    var at=lerConfirmacao(),dateLabel=at?'Última sincronização confirmada neste aparelho: '+new Date(at).toLocaleString('pt-BR'):'Nenhuma sincronização confirmada neste aparelho.';
+    document.querySelectorAll('[data-suite-sync-date],#sinc-confirm-time').forEach(function(el){if(el.textContent!==dateLabel)el.textContent=dateLabel;});
     b.setAttribute('aria-busy',String(kind==='syncing'));
     b.setAttribute('aria-label',label+'. '+detail+' Abrir sincronização.');
     var aviso=document.getElementById('syncnotice'); if(aviso){aviso.hidden=!sincLigada()||['conflito','erro','pendente'].indexOf(sincEstado)<0;aviso.textContent=SINC_ROTULO[sincEstado]+(sincDetalhe?' — '+sincDetalhe:'');}
@@ -1399,7 +1407,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="sinc-title">'
       + '<div class="modal-head"><h2 id="sinc-title">Sincronização</h2>'
       + '<button class="icon-btn" id="sincx" aria-label="Fechar">'+svg(IC.x)+'</button></div>'
-      + '<p class="sinc-estado" id="sincestado"></p>'
+      + '<p class="sinc-estado" id="sincestado"></p><p class="dica" id="sinc-confirm-time"></p>'
       + '<div id="caixaconflito" class="sinc-conflito" style="display:none">'
       +   '<b>Divergência entre local e remoto.</b> Selecione a versão a manter. Nenhum dado é removido antes da confirmação.'
       +   '<p id="sincversoes" class="dica"></p>'
@@ -1421,21 +1429,20 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       +   '<span class="dica">Opcional. Preencher apenas para vincular um Gist específico.</span></div>'
       + '<div class="sinc-acoes">'
       +   '<button class="btn-wine" id="sincsalvar">Salvar e sincronizar</button>'
-      +   '<button class="btn-ghost sm" id="sincenviar">Enviar</button>'
-      +   '<button class="btn-ghost sm" id="sincbaixar">Receber</button>'
+      +   '<button class="btn-ghost sm" id="sincenviar">Enviar alterações</button>'
+      +   '<button class="btn-ghost sm" id="sincbaixar">Baixar da nuvem</button>'
       + '</div>'
       + '<div class="sinc-sep"></div>'
       + '<h3 class="sinc-sub">Proteção da cópia na nuvem</h3>'
       + '<p class="dica">Novas conexões usam criptografia AES-GCM. A cópia antiga só é migrada após confirmação; o token original é necessário para abrir a cópia protegida.</p>'
       + '<button type="button" class="btn-ghost sm" id="sincproteger">Proteger cópia antiga</button>'
       + '<div class="sinc-sep"></div>'
-      + '<h3 class="sinc-sub">Backup manual</h3>'
+      + '<h3 class="sinc-sub">Cópia de segurança neste aparelho</h3>'
       + '<p class="dica">Restaurar um CSV completo da estante substitui livros e preferências. Para adicionar e atualizar livros sem remover os demais, use Importar CSV nas configurações.</p>'
       + '<div class="sinc-acoes">'
       +   '<button class="btn-ghost sm" id="bkexport">Baixar CSV</button>'
       +   '<button class="btn-ghost sm" id="bkrestaurar">Restaurar CSV</button>'
-      +   '<button class="btn-ghost sm" id="sincesquecer">Remover token</button>'
-      + '</div>'
+      + '</div><div class="sinc-sep"></div><button class="btn-ghost sm" id="sincesquecer">Desconectar este aparelho</button>'
       + '</div>';
     app.appendChild(ov);
     focarModal(ov);
@@ -1662,7 +1669,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
       + installPanel.html()
 
       + '<p class="settings-save-note">As mudanças aparecem na prévia. Salve para mantê-las.</p>'
-      + '<section class="suite-appearance" aria-labelledby="suite-appearance-title"><h3 class="settings-group-title" id="suite-appearance-title">Aparência</h3>'
+      + RetomarSuite.settingsCategory('appearance','Aparência','<section class="suite-appearance" aria-label="Aparência">'
       + '<p class="settings-field-label">Cor de destaque</p>'
       + '<p class="dica">Define a cor de destaque da interface e do ícone. A cor da barra do navegador permanece fixa.</p>'
       + '<div class="cfg-cores" id="cfgcores">'
@@ -1675,9 +1682,8 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
           }).join('')
       + '</div>'
 
-      + '</section>'
-      + '<div class="sinc-sep"></div>'
-      + '<h3 class="settings-group-title">Seções exibidas</h3>'
+      + '</section>','appearance')
+      + RetomarSuite.settingsCategory('sections','Seções exibidas',''
       + '<p class="dica">Controla a visibilidade das seções na interface. Não afeta os dados: livros e marcações permanecem inalterados.</p>'
       + '<div class="cfg-secoes">'
       +   SECOES.map(function(s){
@@ -1688,15 +1694,18 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
           }).join('')
       + '</div>'
 
-      + '<div class="sinc-sep"></div>'
-      + '<h3 class="settings-group-title">Dados e sincronização</h3>'
+      )
+      + RetomarSuite.settingsCategory('sync','Dados e sincronização',RetomarSuite.settingsSyncSummary()
+      + '<button type="button" class="btn-ghost" id="cfgSync">Gerenciar conexão</button>'
+      + '<h3 class="suite-backup-heading">Cópia de segurança neste aparelho</h3>'
       + (books.length?'<p class="dica">Data e hora de adição disponíveis para '+books.filter(b=>b.addedAt).length+' de '+books.length+' livros.</p>':'')
-      + '<p class="dica">Importe uma lista para adicionar livros, preencher dados ausentes e revisar diferenças antes de salvar. O CSV exportado inclui datas, progresso, notas e preferências.</p>'
-      + '<div class="sinc-acoes">'
-      +   '<button type="button" class="btn-ghost sm" id="cfgSync">Gerenciar conexão</button><button type="button" class="btn-ghost sm" id="cfgCSV">'+svg(IC.up,14)+' Importar CSV</button>'
-      +   '<button type="button" class="btn-ghost sm" id="cfgExp">'+svg(IC.down,14)+' Exportar CSV</button>'
-      +   '<button type="button" class="btn-ghost sm" id="cfgRecovery" hidden>Última cópia de segurança</button>'
-      + '</div>'
+       + '<p class="dica">Restaurar um backup CSV completo substitui os livros e preferências. Para adicionar ou atualizar livros sem remover os demais, use Importar CSV.</p>'
+      + '<div class="suite-backup-actions"><button type="button" class="btn-ghost" id="cfgExp">'+svg(IC.down,14)+' Baixar backup CSV</button><button type="button" class="btn-ghost" id="cfgRestore">'+svg(IC.up,14)+' Restaurar backup CSV</button></div>'
+      + '<details><summary>Onde meus dados ficam?</summary><p class="dica">Os livros são salvos neste navegador. O backup completo inclui datas, progresso, notas e preferências. A conexão com o GitHub mantém uma cópia criptografada para sincronizar entre aparelhos.</p></details>'
+      + '<button type="button" class="btn-ghost sm" id="cfgRecovery" hidden>Última cópia de segurança</button>','sync')
+      + RetomarSuite.settingsCategory('import','Importação de livros','<p class="dica">Adicione livros, preencha dados ausentes e revise diferenças antes de salvar.</p><button type="button" class="btn-ghost" id="cfgCSV">'+svg(IC.up,14)+' Importar CSV</button>')
+      + RetomarSuite.settingsCategory('help','Ajuda','<details><summary>Como organizar a estante?</summary><p class="dica">A busca localiza títulos e autores, inclusive sem acentos. Use os filtros para consultar status e categorias, e a ordenação para comparar livros por título, autor, páginas ou data de adição.</p></details><details><summary>Como atualizar livros já cadastrados?</summary><p class="dica">Na importação CSV, revise as diferenças antes de aplicar. A prévia permite escolher dados que deseja atualizar e preserva os livros que não estão no arquivo.</p></details>','help')
+      + '<p class="suite-version">Minha Estante · Versão '+esc(APP_VERSAO)+'</p>'
 
       + '<div class="modal-foot">'
       +   '<button class="btn-ghost" id="cfgcancel">Cancelar</button>'
@@ -1705,6 +1714,8 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
     app.appendChild(ov);
     focarModal(ov);
     ov.querySelector('#cfgSync').addEventListener('click',function(){cancelarConfig(acentoSalvo,ocultoSalvo);abrirSinc();});
+    ov.querySelector('#cfgRestore').addEventListener('click',function(){cancelarConfig(acentoSalvo,ocultoSalvo);importFile.click();});
+    pintarSinc();RetomarSuite.updateSettingsSync();
     ov.addEventListener('mousedown', function(e){ if(e.target === ov) cancelarConfig(acentoSalvo, ocultoSalvo); });
     ov.addEventListener('click', function(e){ e.stopPropagation(); });
 
@@ -1758,7 +1769,7 @@ function createInstallPanel(headingTag){return globalThis.RetomarSuite.createIns
   }
 
 
-  var APP_VERSAO    = '0.39';
+  var APP_VERSAO    = '0.40';
   var STORAGE_KEY   = 'minha-estante:v2';
   var LEGACY_KEY    = 'minha-estante:v1';
   var UI_KEY        = 'minha-estante:ui';
