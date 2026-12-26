@@ -553,3 +553,9 @@ html[data-suite-components] .suite-list-search:focus-within {
 .suite-backup-actions button{flex:1 1 140px;min-width:0;min-height:44px;white-space:normal}
 .suite-version{font-size:12px;line-height:1.4;opacity:.72;text-align:center;margin:14px 0 4px}
 @media(max-width:380px){.suite-category{padding-inline:10px}.suite-backup-actions button{flex-basis:100%}}
+
+/* Contraste dos indicadores em modo escuro: rótulo permanece explícito. */
+.app.dark .suite-settings-sync[data-sync-state=confirmed] [data-suite-sync-label],.app.dark .suite-settings-sync[data-sync-state=syncing] [data-suite-sync-label]{color:#8ae6b1}
+.app.dark .suite-settings-sync[data-sync-state=error] [data-suite-sync-label]{color:#ffb9c2}
+.app.dark .suite-settings-sync[data-sync-state=confirmed] .suite-status-dot,.app.dark .suite-settings-sync[data-sync-state=syncing] .suite-status-dot{background:#8ae6b1}
+.app.dark .suite-settings-sync[data-sync-state=error] .suite-status-dot{background:#ffb9c2}
