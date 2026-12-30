@@ -36,7 +36,8 @@ try{
   assert.ok(Math.abs(gearBox.y-before.box.y)<1,'nuvem e engrenagem devem estar alinhadas');
   assert.ok(gearBox.x+gearBox.width<=width+1,'controle fora da tela');
   const shortcuts=page.locator('nav.app-shortcuts:visible a');
-  assert.equal(await shortcuts.count(),4,'quatro atalhos');
+  assert.deepEqual(await shortcuts.evaluateAll(links=>links.map(a=>new URL(a.href).pathname)),["/Retomar/","/leituras/","/concursos/"]);
+  await shortcuts.evaluateAll(links=>Promise.all(links.map(a=>a.querySelector('img').decode())));
   for(const a of await shortcuts.all()){const b=await a.boundingBox();assert.equal(b.width,44);assert.equal(b.height,44);const i=await a.locator('img').boundingBox();assert.equal(i.width,32);assert.equal(i.height,32);}
   // Testa somente o CSS do componente; dados e rede real nunca são usados.
   for(const [state,color] of [['pending','rgb(122, 116, 125)'],['syncing','rgb(0, 155, 89)'],['confirmed','rgb(0, 155, 89)'],['error','rgb(176, 72, 82)']]){
